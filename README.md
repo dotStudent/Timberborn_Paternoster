@@ -37,6 +37,12 @@ Timberborn
 
 **Jeder Halt braucht zwei fertige Pfade nebeneinander**, je einen direkt vor jedem Schacht. Beide Zugänge liegen auf derselben Seite. Die zwei Felder vor der Anlage kommen zur Grundfläche des Aufzugs hinzu.
 
+<p align="center">
+  <a href="Paternoster-Baubeispiel.png"><img src="Paternoster-Baubeispiel.png" width="420" alt="Paternoster an einem mehrstöckigen Gebäude mit Pfaden vor beiden Schächten und der oberen Umlenkrolle über dem höchsten Halt"></a>
+  <br>
+  <em>Die Pfade führen auf jeder Etage vor beide Schächte. Über dem obersten Halt wechseln die leeren Kabinen die Seite.</em>
+</p>
+
 ### Auf ebenem Boden ohne Grube
 
 1. Setze das **Grundmodul** auf ebenes Gelände. Drehe die offene Seite zu den geplanten Pfaden.
