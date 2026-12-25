@@ -1,0 +1,147 @@
+# Testprotokoll · 25.12.2026
+
+## 0.2.8 · Vier Plätze und Zwischenhalte
+
+* Lauf 52, Iron Teeth, PaternosterTest29680, `-stagedLift -rushLift -liftSpeed300`. Drei Gruppen zu je neun Personen. In der zweiten Runde wurden Wege erneut geplant. In der dritten Runde stiegen fünf Biber eine Etage tiefer zu, einer von oben sollte dort aussteigen. Alle 27 erreichten ihr Ziel. Bis zu acht Personen waren gleichzeitig auf verschiedenen Plattformen unterwegs. Maximal vier Personen pro Plattform. Gemeinsames Fahren ab unterschiedlichen Etagen wurde beobachtet. Keine doppelten Plätze, Positionsfehler, vorzeitigen Einstiege, Sprünge oder Reihenfolgefehler. Wartende auf dem Weg standen weiterhin zeitweise dicht beieinander.
+* Lauf 53, Folktails, PaternosterTest27884, `-liftSpeed300`. Selbstständiger Bretttransport, fertige Zielbaustelle, je vier Ausstiege oben und unten, erfolgreicher Speichervorgang.
+* `python -B verify.py run52.log run53.log` bestätigte 25 Routenprüfungen. `Check-Landing.ps1` bestand. `Check-Circuit.ps1` prüfte zusätzlich in beiden Richtungen die Einteilung 4+4+1, einen Sitzwechsel nach Ausstieg, die Freigabe bei Stornierung und das Warten hinter einer längeren Fahrt. Die Modellrechnung verwendet dieselbe Platzvergabe für vier Anlagen, 100 Startphasen und drei Reihenfolgen der Etagen. Die maximale Dauer betrug 8,859 Sekunden bei gleicher Verteilung. Ein Spieltest mit einer 300-Biber-Kolonie steht aus.
+* Zwei normale Builds hatten dieselbe SHA-256-Prüfsumme `AE4323C8E7C363F0E8C67FA5EAE7A604D82A3A1D5A5C9D8ED4C8D14522F09D3D`. Die installierte DLL wurde mit dem normalen Build ohne Teststeuerung verglichen.
+
+## 0.2.7 · Wartebereich und Durchsatz
+
+* Läufe 49 und 50, jeweils `-rushLift -stagedLift`. Bei beiden Durchgängen mit je neun Bibern pro Gruppe kamen alle 18 Personen unten an. An der Einstiegskante wurden pro Bild Paarungen mit weniger als 0,2 Blöcken Abstand gezählt. Diese Summe sank von 1.715 auf 148. Der Zähler kann ein Paar pro Bild in beiden Richtungen erfassen und hängt von der Bildrate ab. Er belegt keine vollständige Trennung der Modelle.
+* Lauf 50 mit versetzten Warteplätzen erfasste alle 18 Fahrgäste an der oberen Kante, keine vorzeitigen Einstiege, keine beobachteten Überholvorgänge, keine Sprünge an der Schwelle oder während der Abfahrt. 16 Routen bestanden.
+* Lauf 51 mit `-liftSpeed300` setzte im Test den Geschwindigkeitsfaktor für große Kolonien und die höchste normale Stufe. Die gemessene Zeitskalierung betrug 3,4. Neun Routen bestanden, vier Ausstiege pro Richtung, Lieferung und Bau abgeschlossen. Das war eine kleine Testsiedlung mit angepasster Geschwindigkeit. Es wurden keine 300 Biber im Spiel befördert.
+* `Check-Circuit.ps1` berechnet zusätzlich für 1.000 mögliche Startphasen den theoretischen Platzbedarf bei 100 Bibern je Obergeschoss. Alle drei Etagen teilen sich die unterste Strecke. Für 0,6 bzw. 1,2 Spielsekunden Vorlauf ergaben sich 14 bzw. 15 Plätze. Einzelheiten in [DESIGN.md](DESIGN.md).
+* `python -B verify.py run50.log run51.log` sowie Geometrie- und Umlauftests bestanden. Die lokal installierte DLL stimmt mit dem normalen Build ohne Teststeuerung überein.
+
+## 0.2.6 · Gleichzeitige Abfahrten
+
+Der Parameter `-rushLift` aktiviert einen gesonderten Test in einer frisch erzeugten Testsiedlung. Die Teststeuerung setzt neun Biber auf die oberen Wegfelder und vergibt über `Walker.GoTo` echte Ziele auf beiden Wegen unten. Die zweite Gruppe erhält während der Fahrt erneut denselben Weg, teilweise erst nach dem logischen Wechsel zum unteren Weg. Die Differenz der sichtbaren Fußhöhen zwischen zwei Bildern darf die Fahrgeschwindigkeit mal verstrichener Spielzeit um höchstens 0,015 Blöcke übersteigen. Dieser Test umfasst auch die beiden Wegfelder außerhalb des Schachts. Er endet ohne regulären Phase2-Spielstand.
+
+* Lauf 44 mit der vorherigen Steuerung und Wegänderungen während der Fahrt zeigte bei 18 Abfahrten keine Sprünge.
+* Lauf 45 mit gezielter Wegänderung kurz vor dem sichtbaren Ausstieg zeigte neun abrupte Höhenänderungen, darunter Sprünge über drei Ebenen. Die ursprüngliche Prüfung innerhalb des Schachts meldete dabei keinen Fehler.
+* Lauf 46 mit getrennter Behandlung von Wegwechsel und Ausstiegsanimation zeigte bei 18 Abfahrten und bis zu neun gleichzeitigen Fahrgästen keine Sprünge mehr.
+* Lauf 47, Iron Teeth, `-stagedLift -rushLift`, PaternosterTest28576. In beiden Durchgängen mit je neun Bibern wurde für jeden Fahrgast vor der Abfahrt eine Kabine am oberen Weg erfasst. Alle 18 erreichten den unteren Weg. Keine Fahrt ohne Zuordnung, kein Wechsel des Einstiegszeitpunkts während der Fahrt und keine Höhensprünge. Fünf Neuberechnungen fielen in das Zeitfenster zwischen logischer und sichtbarer Ankunft. Die anlagenweiten Zähler enthalten zusätzlich weitere Bewegungen im Testzeitraum und sind nicht die Anzahl der Testfahrten.
+
+* Lauf 48, Folktails, PaternosterTest21304, regulärer Test mit selbstständigen Lieferungen. Die Baustelle wurde fertig. Je zwei Ausstiege oben und unten wurden gemessen. Keine Fahrt durch die Umkehr, keine Überschreitung der Toleranz. Der Spielstand wurde gespeichert.
+
+`python -B verify.py run47.log run48.log` bestätigte beide Läufe mit zusammen 25 Routenprüfungen. Auch die Geometrie- und Umlauftests bestanden. Die installierte normale DLL wurde nach beiden Tests mit der Buildausgabe abgeglichen. Die SHA-256-Prüfsumme des zweimal gebauten Archivs war jeweils `D17A08E7A71B5403EA4B60A2AA14496EF430317084279C3DE2965D9EE493DE8D`.
+
+## 0.2.5 · Umlauf mit festem Abstand
+
+`Check-Circuit.ps1` kompiliert dieselbe Datei `Circuit.cs` wie der Mod. Geprüft wurden sieben Förderhöhen, Pause und vier Geschwindigkeiten, wechselnde Bildintervalle, beide Richtungen und alle Etagenpaare dieser Anlagen. Ergebnis 297.000 Schritte und 74.160 Fahrpläne bestanden. Die Prüfung umfasst den Übergang über die Umlaufgrenze. Sie prüft die Geometrie und Zeitrechnung unabhängig von der Bewegungssteuerung im Spiel.
+
+Die neue Spielmessung vergleicht bei jeder beobachteten Fahrt die Fußhöhe mit der nächstgelegenen Plattform der richtigen Spur. Sie erfasst Warte- und Einstiegsvorgänge, Bewegungen jeder Kabine pro Bild und die Ausstiege. Abweichungen über 0,06 Blöcke innerhalb des beweglichen Decks gelten als Fehler.
+
+* Lauf 31 zeigte einen Zugriff auf den bereits abgebauten Komponentencache nach dem Speichern. Die Abmeldung verwendet jetzt die beim Anmelden hinterlegten Walker.
+* Läufe 32 und 33 zeigten eine Abweichung bei wechselndem Lauftempo. In Lauf 33 wechselte ein Biber zwischen Wartepunkt und Fahrt von 1,35 auf 2,7. Die Geschwindigkeit wird nun beim Lesen des jeweiligen Wegpunkts normiert.
+* Lauf 34 zeigte einen einzelnen Messpunkt auf der festen Schwelle bei 0,479 Blöcken vom Schachtzentrum. Die Fahrgastbewegung und die Messgrenze orientieren sich nun an der tatsächlichen Deckkante bei 0,42.
+* In den Läufen 35 und 36 traten Abweichungen während der Fahrt auf. Zwei Biber begannen einen Bewegungsschritt gleichzeitig auf einem Feld hinter dem Schacht. Eine automatische Bezirkskorrektur ist als Ursache plausibel, aber nicht bewiesen. Seit Lauf 37 bleibt der logische Weg auf den Frontfeldern. Die Messung erfasst die Position des sichtbaren Charaktermodells nach der Animation, die Fracht über `GoodCarrier` und die Fertigstellung über die echte Baustelle.
+* Lauf 37 mit Eisenzähnen zeigte keine Abweichungen mehr. Lauf 38 mit weiter entferntem Bauziel in PaternosterTest33400 bestand 16 Routenprüfungen. Bei 34 Einstiegen und bis zu vier gleichzeitigen Fahrgästen zeigten 842 Messpunkte keine Überschreitung der Toleranz. Die Baustelle wurde fertig. Beide Läufe haben den vollständigen Abnahmetest verfehlt, da an der Anlage mit Zwischenhalten kein Ausstieg an der obersten Etage gemessen wurde. Die Fahrwege zum oberen Halt waren verfügbar. Die Messung des obersten Ausstiegs bleibt für diesen Aufbau offen.
+
+* Lauf 39 auf der Anlage ohne Zwischenhalte erfasste beide oberen Ausstiege. Bei den Rückfahrten stiegen dieselben Biber immer wieder ein. In Lauf 40 zeigte die Diagnose eine Neuberechnung desselben Weges im Abstand von drei Spielsekunden. Der vorübergehende Diagnosezugriff auf die Position beim Entladen verursachte zudem einen Fehler und wurde entfernt. Bei gleichem Fahrtabschnitt setzt die Mod seit Lauf 41 die Fahrt mit derselben Kabine fort.
+
+### Abnahme auf Timberborn 1.1.2.9-2ca4f6e-sw
+
+| Lauf | Spieltest | Messung |
+| --- | --- | --- |
+| 41 | Folktails, PaternosterTest21420, erhöhter Zugang per Treppe, zwei Halte | 9 Routen, 6 Einstiege, je 3 Ausstiege ganz oben und unten. Zwei Neuberechnungen während der Fahrt übernommen. |
+| 42 | Iron Teeth, PaternosterTest3484, Grube, zwei Verlängerungen, Zwischenhalte, Entfernen und Wiederherstellen eines Wegfelds | 16 Routen, 25 Einstiege, bis zu 3 Personen gleichzeitig. 2 Ausstiege oben und 12 unten, 4 Neuberechnungen übernommen. Die Baustelle wurde um eine Ebene angehoben, damit der obere Halt benötigt wird. |
+| 43 | PaternosterTest3484, Spielstand Phase2 erneut geladen | Alle 9 Routen einschließlich der Verbindung zum Bezirkszentrum bestanden. Keine Prüfung des Fortsetzens einer laufenden Fahrt beim Laden. |
+
+Beide Testbaustellen wurden mit echten Brettlieferungen fertiggestellt. In zusammen 1.011 Messungen der fahrenden Figuren lag keine Abweichung über der Toleranz. Keine besetzte Umkehr, kein gemessener Stillstand im Schacht und kein Sprung einer Kabine. Die beiden Endhaltezähler erfassen keine Zwischenausstiege. Mehrere Fahrgäste können gleichzeitig dieselbe Plattform belegen. Die Prüfung deckt keine komplette Kolonie im Langzeitbetrieb ab.
+
+Die 34 Routenprüfungen einschließlich Wiederholungen lassen sich mit `python -B verify.py run41.log run42.log run43.log` auswerten. `Check-Landing.ps1` bestätigte die gleich hohen Anschlussflächen beider Schächte und die Geometrie von Kabine und Umlenkrolle. Zwei normale Builds lieferten die gleiche ZIP-Prüfsumme (SHA-256) `FBA39B6F0E763F07A2B151D1D0C509932775863F761717C73EF7C33C93AD84B8`. Die installierte DLL stimmt mit dem normalen Build ohne Teststeuerung überein.
+
+## 0.2.3 · Grundmodul und Verlängerung
+
+Timberborn 1.1.2.9-2ca4f6e-sw, Karte Plains. Die Teststeuerung erzeugte die Bauteile in getrennten Testsiedlungen. Biber transportierten anschließend selbst Bretter über den Aufzug zu einer zusätzlichen Baustelle. Die Zeitwerte messen den längsten beobachteten Stillstand im Schacht in Unity-Spielzeit.
+
+| Lauf | Beobachtung |
+| --- | --- |
+| 18 | Iron Teeth, PaternosterTest31492. Fundament in der vorbereiteten Grube auf 2. Die unfertige Anlage blieb isoliert. Nach Fertigstellung funktionierten die Halte 3 und 4 in beiden Richtungen. Ebene 5 war trotz zweier Wege gesperrt. Nach zwei Verlängerungen waren auch 5 und bei vollständigem Wegpaar 6 erreichbar. 16 Routen bestanden, Zielbaustelle fertig, längster Stillstand 0,568 s. |
+| 19 | Folktails, PaternosterTest28032. Fundament auf 3, erster Halt über Treppe auf 4. Die Vorschau erlaubte am Boden nur das Grundmodul und darüber nur die Verlängerung. 9 Routen bestanden, Zielbaustelle fertig, längster Stillstand 0,533 s. |
+| 20 | PaternosterTest31492 erneut geladen. 9 Routen einschließlich der Verbindung vom Bezirkszentrum bestanden. |
+| 21 | Älterer Stapel in PaternosterTest19980 erneut geladen. Alle 9 Routen auf den bisherigen Anschlusshöhen 3 bis 6 bestanden. |
+| 22 | PaternosterTest28032 erneut geladen. Alle 9 Routen einschließlich des Zugangs über die Treppe bestanden. |
+
+Die fünf Läufe enthalten zusammen 52 erfolgreiche Routenprüfungen mit Wiederholungen. Prüfung mit `python -B verify.py run18.log run19.log run20.log run21.log run22.log`. Das Skript `Check-Landing.ps1` las beide fertigen Modelle über den TimbermeshReader und bestätigte bündige Vorderkanten für beide Schächte auf allen vorbereiteten Höhen.
+
+Zwei normale Builds ergaben dieselbe ZIP-Prüfsumme (SHA-256) `F538C4F079EC118725E9A527FBEBD892783A9F0E2AE72997E4E82A6B62A61D8E`. Die Installation umfasste 13 Dateien. Die installierte DLL stimmte mit der normalen Buildausgabe ohne Teststeuerung überein.
+
+Diese Läufe messen die Wegfindung und den Transport. Die Umkehrbereiche sind reserviert. Eine tatsächliche Bewegung leerer Kabinen zwischen den Schächten ist noch nicht implementiert.
+
+## 0.2.2 · Verbindungen nur zwischen vollständigen Halten
+
+Der neue Test prüft jeden Schacht auf jeder Etage mit `IsOnNavMesh`. Die Plattformen dürfen keine Ziele sein. Pro Fahrt ist eine durchgängige Vertikale mit je einem frontseitigen Ein- und Ausstieg erforderlich. Ein Querschritt im Schacht ist ein Fehler. Die folgenden Protokolle enthalten die tatsächlichen Wegpunkte aus Timberborn.
+
+| Lauf | Beobachtung |
+| --- | --- |
+| 10–12 | Eine direkte vertikale Wegkante stieß an die Plattformdecke. Die Ersatzverbindung zwischen den äußeren Einstiegsfeldern funktioniert. Nach Bau muss das reguläre Netz vor der Abfrage aktualisiert sein. |
+| 13 | Iron Teeth, 16 Routen einschließlich Durchfahrt, Entfernung und Wiederaufbau eines mittleren Wegfelds. Beladene Auffahrt und simultane Nutzung durch zwei Biber beobachtet. |
+| 14 | Im Fall eines direkten Paars aus genau zwei Knoten fehlte die Gruppennummer. Die ursprüngliche Bewegung verlief schräg. Die Korrektur identifiziert diese Kanten zusätzlich über die aktiven Anschlüsse. |
+| 15 | Folktails, PaternosterTest14232. 9 Routen bestanden. Oberen Rückweg während beladener Auffahrt auf Höhe 3,54 abgebaut. Danach keine Verbindung mehr in beide Richtungen. Der beobachtete Biber stand nach 90 Frames auf dem regulären Netz unten auf Höhe 3. Nach Wiederaufbau Transport und Baustelle abgeschlossen. Längste gemessene unbewegte Zeit im Schacht 0,536 s in Unity-Spielzeit. |
+| 16 | Älteren Spielstand Phase2 aus PaternosterTest19980 geladen. Alle 9 Routen einschließlich beider direkten Zweipunktwege bestanden. Kein Schacht als Ziel erreichbar. |
+| 17 | Iron Teeth, PaternosterTest26628. Abschließender Test inklusive Baustelle, Erweiterung, Auslassen und Wiederanschließen des mittleren Halts. 16/16 Routen bestanden, beide Träger mit Brettern aufwärts, Baustelle fertig. Längste gemessene unbewegte Zeit 0,800 s in Unity-Spielzeit. |
+
+Prüfbefehl für das neue Paket und die letzten drei Spieltests ist `python -B verify.py run15.log run16.log run17.log`.
+
+Die neue Messung vergleicht aufeinanderfolgende Positionen von `GoodCarrier` im Schachtbereich. Ein einzelner Test liefert keine Garantie für alle Abbrüche oder Unterbrechungen der Simulation. Der Rückweg wird über die normalen Wege sichergestellt, solange sie bestehen. Die Rücksetzung eines Fahrgasts bei Abriss übernimmt das Spiel. Der Zielpunkt kann je nach Umgebung abweichen.
+
+Zur Wiederholung die Startparameter unten verwenden. Für den Abriss während einer Fahrt beim Folktails-Neustart zusätzlich `-interruptLift` setzen. Der Test verändert ausschließlich seine neu erzeugte Testsiedlung. `Check-Landing.ps1` prüft seit 0.2.2 die Höhe des Decks am Segmentende, der Spieltest prüft den Übergang zum Weg.
+
+## 0.2.1 · Höhe der Ausstiegsplattformen
+
+`python -B build.py` und danach `.\Check-Landing.ps1` in PowerShell 7 prüfen die fertige ZIP-Datei mit Timberborns TimbermeshReader und den oberen Wegkanten aus dem Blueprint. Beide Plattformen reichen bis zur vorderen Blockgrenze und enden exakt bei Höhe 1. Vorher lagen die Oberflächen bei 0,10 und 0,575. Die Baustelle bleibt unverändert.
+
+Der Vergleich mit der installierten 0.2.0 zeigte Änderungen nur am fertigen Modell und am Manifest. Die Wegprotokolle der früheren Fahrten in beiden Richtungen wurden erneut geprüft. Bei drei Modulen ab Ebene 3 liegt die oberste Fläche damit auf der protokollierten Ausstiegsebene 6. Wegen der laufenden Partie wurde kein neuer Spielstart und keine Sichtprüfung durchgeführt.
+
+ZIP-Prüfsumme (SHA-256) `D0D461F44175986CD0E4F3E463EAE22382E949FC2F2CD26E3220D8E16279E821`.
+
+## 0.2.0 · Ursprüngliche Spieltests
+
+Timberborn 1.1.2.9-2ca4f6e-sw, Steam Windows, Karte Plains. Eigene Testsiedlungen, keine produktiven Spielstände. Der Testcode ist nur im Probe-Build enthalten. Die Spielelogik des Paternosters ist in beiden Builds dieselbe.
+
+## Spieltests
+
+| Lauf | Aufbau | Ergebnis |
+| --- | --- | --- |
+| 5 | Folktails, PaternosterTest19980, drei fertige Einzelmodule | 8/8 Verbindungen zwischen den äußeren Halten und 1/1 Route vom Bezirkszentrum. Zwei Träger mit Brettern aufwärts, leere Biber abwärts. Oberes Bauziel fertig. Phase2 gespeichert. |
+| 6 | Folktails, Phase2 erneut geladen | Drei Module wiedergefunden, 9/9 Routen mit gleichen Kosten. |
+| 8 | Iron Teeth, PaternosterTest31988, zuerst eine Baustelle | Vor Fertigstellung weder Straßen- noch allgemeiner Weg zur oberen Ebene. Nach der Fertigstellung beide Richtungen mit einem Segment. Nach Erweiterung um zwei Segmente beide Richtungen zwischen den Mittelhalten. Insgesamt 13/13 Routen. Zwei verschiedene Träger mit Brettern aufwärts. Oberes Bauziel fertig. Maximal zwei Biber gleichzeitig in Bewegung im Schachtbereich. Phase2 gespeichert. |
+| 9 | Folktails, Phase2 mit gemeinsamen Holzmaterialien erneut geladen | 9/9 Routen mit korrekten Fahrspuren. Keine Ausnahme im fertigen Lauf. |
+
+Start des Aufzugs bei (132,137,3), Zugänge bei Y=138 und X=132 bzw. X=133. Ende bei Z=6. Die Wege oberhalb des Bodens liegen auf Plattformen. `FindInstantRoadPath` prüft die Straßenerreichbarkeit. `FindPathUnlimitedRange` liefert die Bewegungspunkte und die folgenden Kosten.
+
+| Strecke | Beobachtete Kosten |
+| --- | ---: |
+| Einzelne Stufe mit Zu- und Abgang auf gleicher Seite | 3,25 |
+| Drei Höhenblöcke, gleiches Zugangsfeld | 5,75 |
+| Drei Höhenblöcke, unterschiedliches Zugangsfeld | 6,75 |
+| Bezirkszentrum bis oberer linker Weg | 9,75 |
+
+Nach der Korrektur kein Querschritt auf Zwischenebenen der geprüften Durchfahrten. Die Prüfung kontrolliert die X-Position jeder vertikalen Kante sowie die Anzahl der Höhenwechsel. Zusätzlich erfasst sie Biber anhand von `GoodCarrier`, Ortsänderung und tatsächlicher Ladung zwischen den Ebenen. Die protokollierten Beobachtungen sind keine vollständige Fahrtenzählung. Der Paralleltest erfasst gleichzeitig bewegte Biber, keine reservierten Kabinenplätze.
+
+## Testgrenzen
+
+Der Testtreiber erzeugt die Wege und Gebäude mit `ConstructionFactory` nach Prüfung mit `BlockValidator.BlocksValid`. Er setzt das erste unfertige Segment im gestuften Test mit `ConstructionSite.FinishNow` fertig. Zwölf Bretter werden dem Bezirkszentrum für eine separate normale Plattformbaustelle oben bereitgestellt. Warentransport, Bewegung und Fertigstellung dieser Plattform führt das Spiel selbst aus. Die Messung belegt Aufwärtsfahrten mit Gütern und Rückfahrten ohne Güter. Es gab keinen Test mit beladener Abfahrt. Kein vollständiger Maus-/UI-Test, keine Sichtabnahme des Modells und kein Langzeittest. Die normale DLL wurde nach den instrumentierten Läufen installiert und byteweise geprüft.
+
+## Frühere Fehler und Korrekturen
+
+* Lauf 1 endete in der Tastatureingabe des Unity-Batchmodus. Danach normaler Grafikmodus.
+* Lauf 2 scheiterte an der Zahl der Bauphasen. Nun statisches Baustellenmodell ohne Fortschrittsstufen.
+* Lauf 3 verwendete einen ungeeigneten Cache-Aufruf für freie Wegpunkte. Die Testabfrage verwendet nun FindInstantRoadPath.
+* Lauf 4 zeigte unnötige Querschritte bei alternativen gleich teuren Wegen. Die eigene Haltestellengruppe hält die Fahrt im selben Schacht.
+* Lauf 7 scheiterte am Folktails-Material unter Iron Teeth. Beide Modelle nutzen jetzt BaseWoodCommon und BaseWoodCommon_Amber. Läufe 8 und 9 bestätigten die Korrektur.
+
+Lokale Rohprotokolle run1.log bis run9.log sind wegen Rechnerkennungen von Git ausgeschlossen. Auch die älteren Teststände PaternosterTest7440 und PaternosterTest31928 sind nur Zwischenstände. Timberborn legte bei Fehlern eigene lokale Fehlerberichte an.
+
+## Wiederholung
+
+1. Spiel schließen. Mit `python -B build.py --probe --install` die Testversion installieren. Keine anderen Gameplay-Mods aktivieren.
+2. Timberborn über Steam mit den Argumenten `-skipModManager -paternosterTest -logFile "ABSOLUTER_LOGPFAD"` starten. Einmalig je Lauf setzen, keinen dauerhaften Steam-Startparameter hinterlegen. Für den gestuften Test zusätzlich `-stagedLift` verwenden. Der Treiber erzeugt eine Testsiedlung mit der Prozessnummer, speichert Phase2 und beendet das Spiel. Die Simulation benötigt ein normales Grafikfenster.
+3. Für den Ladetest zusätzlich `-settlementName PaternosterTest31492 -saveName Phase2` setzen, wobei der Name durch die gerade erzeugte Testsiedlung ersetzt wird. Der Test erwartet ein Grundmodul mit zwei Verlängerungen oder drei alte Einzelmodule und prüft erneut die Routen. Keine anderen Siedlungen verwenden.
+4. Bei geschlossenem Spiel mit `python -B build.py --install` den normalen Mod wiederherstellen. Prüfung mit `python -B verify.py` und optional den Dateinamen der erfolgreichen Protokolle ab Version 0.2.2 als weiteren Argumenten.
+
+Für 0.2.2 ergaben zwei normale Builds dieselbe ZIP-Prüfsumme (SHA-256) `E71920A3C443E99AE6048D95C614E6353AD67F963CEBF1280F5FBED5446D32BE`. Elf Dateien wurden bei der Installation geprüft.

@@ -1,0 +1,7 @@
+*.dll
+*.zip
+*.log
+run*.lift*.png
+*.timber
+*.pdb
+__pycache__/

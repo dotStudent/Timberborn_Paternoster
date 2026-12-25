@@ -1,0 +1,33 @@
+# Paternoster · Designentscheidungen
+
+## Verbindliches Ziel
+
+* Tragende Grundfläche 2 × 1. Das kleinste Grundmodul ist vier Blöcke hoch. Von unten nach oben folgen untere Umkehr, untere Fahrgastetage, obere Fahrgastetage und obere Umkehr. Das ergibt zwei mögliche Halte mit einem Block Höhenunterschied.
+* Beide Fahrgastetagen dienen je nach Fahrtrichtung zum Ein- und Aussteigen. Die zwei Umkehrbereiche gehören allein dem Kabinenumlauf. Auf ebenem Boden liegen die Halte bei +1 und +2. Eine vorbereitete Grube von einem Block Tiefe verschiebt sie auf 0 und +1.
+* Jede fertige Verlängerung +1 verschiebt die obere Umkehr einen Block nach oben. Der bisherige Umkehrbereich wird zur möglichen Fahrgastetage. Höhere Verlängerungen +2 und +3 ohne Zwischenhalt bleiben ein späteres Ziel.
+* Die Vorderseite liegt lokal bei +Y. Lokal X=0 fährt aufwärts, X=1 abwärts. Jeder Schacht dient in seiner Fahrtrichtung zum Ein- und Aussteigen. Ein Seitenwechsel erfolgt ausschließlich vor der Anlage auf gewöhnlichen Wegen. Die Plattformen sind keine Aufenthaltsorte oder Arbeitsplätze. Drehung ja, Spiegelung nein.
+* Ein Halt ist nur mit zwei fertigen Wegen direkt vor beiden Schächten aktiv. Eine Fahrt benötigt zwei aktive Halte in derselben zusammenhängenden Anlage. Unvollständige Halte werden in beiden Richtungen übersprungen.
+* Nur fertiggestellte, bündig ausgerichtete Segmente bilden eine Anlage. Kein Überspringen von Lücken. Kein eigener Kopf- oder Fußbau. Tragfähigkeit bleibt von einer Verbindung unabhängig.
+* Die normale Wegfindung und der Warentransport bleiben zuständig. Kein Arbeiter, Strom, Treibstoff, Zeitplan, Schalter oder eigener Fahrgastzustand. Bots sollen denselben Weg verwenden.
+* Die richtungsabhängige Bewegung ist verbindlich. Der interne, symmetrische Weggraph ist eine technische Einschränkung der getesteten Version. Die Zuordnung zum Schacht erfolgt vor der Bewegung.
+* Offene Kabinen bleiben waagerecht. Oben wechselt eine leere Kabine vom Aufwärts- zum Abwärtsschacht, unten in Gegenrichtung. An den Endhalten muss der letzte Fahrgast die Kabine verlassen haben, bevor sie weiter zur Umkehr fährt. Die Fahrwege enden auf der jeweiligen Etage.
+
+## Synchronisation der Kabinen
+
+* Bei unveränderter Anlage haben alle Plattformen eine feste Position an derselben umlaufenden Kette. Die Anzahl hängt ausschließlich von der Förderhöhe ab. Mindestabstand entlang der Kette 1,65 Blöcke, gemeinsame Geschwindigkeit 1,15 Blöcke pro Spielsekunde. Die Simulation kann pausiert werden.
+* Am Einstieg wartet der Biber auf der Wegseite bis zur nächsten passenden Durchfahrt. Die Plattform steht zu keinem Zeitpunkt für den Ein- oder Ausstieg still. Der Biber setzt beim Passieren der Kante über und verlässt den Schacht vor der Umkehr. Das gilt auch mit Waren.
+* Die Kapazität beträgt vier Fahrgäste pro Plattform in einer 2×2-Anordnung. An jedem Eingang gilt die Ankunftsreihenfolge. Ein Biber reserviert seinen Platz für die gesamte Fahrt. Am Zwischenhalt können nur freie Plätze vergeben werden. Weitere Biber warten auf die nächste passende Kabine. Weder Überholen noch Nachspringen oder Zusatzplattformen sind zulässig.
+
+## Vorläufige Testwerte
+
+### Durchsatz einer Anlage mit drei Obergeschossen
+
+Rechenbeispiel für 300 Biber mit einem gemeinsamen Ausgang auf Ebene 0. Bei der installierten Version 1.1.2.9 ist der schnellste normale Knopf in `UI.zip` unter `Game/SpeedControlPanel` mit `Speed7` belegt. `GameSpeedThrottler` skaliert ab 200 Figuren laut `Configurations/GameSpeedThrottler.blueprint.json` mit 0,4. `SpeedManager.ScaleSpeed` ergibt damit 1 + (7 − 1) × 0,4 = 3,4. Zehn reale Sekunden entsprechen bei voller Simulationsleistung 34 Spielsekunden.
+
+Mit sieben Kabinen und 1,15 Blöcken pro Spielsekunde beträgt der Abstand zweier Durchfahrten 1,439 Spielsekunden. Bei 0,6 Spielsekunden Vorlauf und Ein- und Ausstieg an den Schwellen bleiben je nach Startphase 22 oder 23 nutzbare Ankünfte unten. Bereits 23 × 13 = 299 wäre zu wenig. 22 × 14 = 308 reicht rechnerisch. Bei 1,2 Spielsekunden Vorlauf können es nur 21 Ankünfte sein, dann sind 15 Plätze nötig. Die Rechnung setzt verfügbare Biber an den drei Zugängen und eine optimale Nutzung der Plätze voraus. Sie enthält keine Laufwege von den Arbeitsplätzen oder zum Gebäudeausgang.
+
+Mit vier Anlagen und je vier Plätzen stehen bei gleichmäßiger Verteilung rechnerisch 16 Plätze pro gemeinsamer Durchfahrt zur Verfügung. Beim Modellversuch mit 25 startbereiten Bibern pro Obergeschoss und Anlage, 1,2 Spielsekunden Vorlauf und 100 Startphasen betrug die längste Zeit bis zum letzten Ausstieg 8,86 reale Sekunden. Die Wegfindung garantiert keine gleichmäßige Verteilung auf vier Anlagen.
+
+### Baukosten und Wegkosten
+
+Das Grundmodul kostet acht Stämme und zwölf Bretter in [build.py](build.py). Die Verlängerung kostet vier Stämme und sechs Bretter in [Paternoster.blueprint.json](Paternoster.blueprint.json). Beide sind ohne Forschung verfügbar. Die Suchkosten pro Ebene in [Paternoster.cs](Paternoster.cs) betragen 1,25. Je Haltepaar kalkuliert die Suche zusätzlich zwei Schritte für Ein- und Ausstieg. Die Fahrgeschwindigkeit in [Circuit.cs](Circuit.cs) ist davon unabhängig. Die Suche kennt die konkrete Wartezeit am Schacht noch nicht. Die Balance bleibt vorläufig.

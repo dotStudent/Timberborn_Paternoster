@@ -1,0 +1,134 @@
+"""Check the release archive, vanilla references and optionally successful Unity logs."""
+import csv
+import io
+import json
+import re
+import sys
+import zipfile
+import zlib
+from build import data, root, folder
+
+
+def check_release():
+    with zipfile.ZipFile(root/'Paternoster.zip') as archive:
+        assert archive.testzip() is None
+        assert all(p.startswith('Paternoster/') and '..' not in p for p in archive.namelist())
+        files = {p.removeprefix('Paternoster/'):archive.read(p) for p in archive.namelist()}
+    assert len(files)==15 and b'Probe' not in files['Paternoster.dll']
+    for part in ('Cabin','Wheel'):
+        raw=zlib.decompress(files[folder+part+'.Model.timbermesh'])
+        assert b'BaseWoodCommon' in raw and b'BaseWoodCommon_Amber' in raw
+    assert files['Paternoster.dll'].startswith(b'MZ')
+    bp = json.loads(files[folder+'Paternoster.blueprint.json'])
+    assert bp['TemplateSpec']['TemplateName']=='Paternoster1'
+    assert not bp['BuildingSpec']['PlaceFinished']
+    block = bp['BlockObjectSpec']
+    assert block['Size']==dict(X=2,Y=1,Z=1) and len(block['Blocks'])==2
+    assert all(c['Stackable']=='BlockObject' and c['MatterBelow']=='GroundOrStackable'
+               for c in block['Blocks'])
+    assert bp['PlaceableBlockObjectSpec']['ToolGroupId']=='Paths'
+    mesh = bp['BlockObjectNavMeshSettingsSpec']
+    assert mesh['EdgeGroups']==[] and not mesh['GenerateFloorsOnStackable']
+    assert 'PathSpec' not in bp and 'BlockObjectWithPathRangeSpec' not in bp
+    label = bp['LabeledEntitySpec']
+    main = json.loads(files[folder+'PaternosterStart.blueprint.json'])
+    assert main['TemplateSpec']['TemplateName']=='PaternosterStart'
+    base = main['BlockObjectSpec']
+    assert base['Size']==dict(X=2,Y=1,Z=4) and len(base['Blocks'])==8
+    for i,cell in enumerate(base['Blocks']):
+        assert cell['MatterBelow']==('GroundOrStackable' if i<2 else 'Any')
+        assert cell['Stackable']==('BlockObject' if i>=6 else 'None')
+        assert cell['Occupations']==block['Blocks'][i%2]['Occupations']
+    assert main['BlockObjectNavMeshSettingsSpec']==mesh
+    assert main['Children']['#Finished']['CollidersSpec']['BoxColliders'][0]['Size']['Y']==4
+    keys = {b['LabeledEntitySpec'][key] for b in (bp,main)
+            for key in ('DisplayNameLocKey','DescriptionLocKey')}
+    assert files[label['Icon']+'.png'].startswith(b'\x89PNG')
+    assert json.loads(files[label['Icon']+'.png.meta.json'])['isSprite']
+    for lang in ('deDE','enUS'):
+        rows = csv.DictReader(io.StringIO(files[f'Localizations/{lang}_Paternoster.csv'].decode()))
+        assert {r['ID'] for r in rows if r['Text']}==keys|{'Andi.Paternoster.Alignment'}
+    with zipfile.ZipFile(data/'StreamingAssets/Modding/Blueprints.zip') as base:
+        for faction in ('Folktails','IronTeeth'):
+            path = f'TemplateCollections/TemplateCollection.Buildings.{faction}.blueprint.json'
+            spec = json.loads(files[path])['TemplateCollectionSpec']
+            assert spec['CollectionId']==json.loads(base.read(path))['TemplateCollectionSpec']['CollectionId']
+            assert spec['Blueprints#append']==[folder+'PaternosterStart.blueprint',folder+'Paternoster.blueprint']
+        materials = json.loads(base.read('MaterialCollections/MaterialCollection.Common.blueprint.json'))
+        names = {p.split('/')[-1] for p in materials['MaterialCollectionSpec']['Materials']}
+        children = bp['Children']
+        for model in (children['#Finished'],main['Children']['#Finished'],children['#Unfinished']['Children']['ConstructionBase']):
+            raw = zlib.decompress(files[model['TimbermeshSpec']['Model']+'.timbermesh'])
+            for name in ('BaseWoodCommon','BaseWoodCommon_Amber'):
+                assert name in names and name.encode() in raw
+    print('PASS package, geometry references, no static shaft paths, localizations and collections')
+
+
+def check_run(path):
+    with open(path,encoding='utf-8-sig',errors='replace') as f:
+        log = f.read()
+    assert 'Exception:' not in log and '[Lift] routes passed' in log
+    assert '[Lift] no shaft destinations' in log
+    assert log.count('road=True path=True')>=9
+    if '[Lift] reload' not in log:
+        assert '[Lift] stop checks passed' in log and '[Lift] isolated ' in log
+        rush='[Lift] rush round=' in log
+        if rush:
+            result=next(line for line in log.splitlines() if '[Lift] rush result ' in line)
+            totals={k:int(v) for k,v in re.findall(r'(\w+)=(\d+)',result)}
+            assert totals['jumps']==0 and '[Lift] rush jump' not in log, result
+            assert totals['sent']==totals['arrived'] and totals['sent']>=12, result
+            assert totals['waits']>=totals['sent'] and totals['boarded']>=totals['sent'], result
+            staged='[Lift] extended' in log
+            rounds=3 if staged and 'maxLoad' in totals else 2
+            assert totals['peak']>=2 and log.count('[Lift] rush round=')==rounds, result
+            assert totals['verified']==totals['sent'] and totals['unassigned']==0, result
+            assert totals['lateRefresh']>=1, result
+            if 'boardJumps' in totals:
+                assert totals['early']==totals['bypasses']==totals['boardJumps']==0, result
+                assert totals['edgeChecks']==totals['sent'], result
+            if 'maxLoad' in totals:
+                assert totals['maxLoad']==4 and totals['full']>0, result
+                assert totals['orderErrors']==totals['seatErrors']==0, result
+                assert totals['sent']==9*rounds, result
+                if staged:
+                    assert totals['mixed']>0, result
+            assert '[Lift] cabins ' in log, result
+            print('PASS',result)
+        else:
+            assert '[Lift] finished=True' in log and '[Lift] saved' in log
+            assert 'Plank up lane=0' in log and 'empty down lane=1' in log
+        assert not re.search(r'(up lane=1|down lane=0)',log)
+        if '[Lift] raised foundation' in log:
+            assert re.findall(r'preview (\w+) .* allowed=(\w+)',log)==[
+                ('Paternoster1','False'), ('PaternosterStart','True'),
+                ('PaternosterStart','False'), ('Paternoster1','True')]
+        if '[Lift] extended' in log:
+            if '[Lift] pit foundation' in log:
+                assert '[Lift] upper return isolated' in log
+            assert '[Lift] construction isolated' in log and log.count('road=True path=True')>=16
+            assert log.count('[Lift] isolated ')>=2
+        if '[Lift] remove upper path during ascent' in log:
+            assert re.search(r'\[Lift\] interrupted rider .* on mesh=True',log)
+        pause = re.search(r'longest stationary time in shafts=([0-9.,]+)',log)
+        if pause:
+            assert float(pause.group(1).replace(',','.'))<1.0
+        if '[Lift] cabins ' in log:
+            line=next(line for line in log.splitlines() if '[Lift] cabins ' in line)
+            metrics={k:int(v) for k,v in re.findall(r'(\w+)=(\d+)',line)}
+            assert metrics['unsupported']==metrics['loadedTurns']==0, line
+            assert metrics.get('tilted',0)==0, line
+            if 'motionErrors' in metrics:
+                assert metrics['motionErrors']==0 and metrics['waits']>=metrics['boarded']>0, line
+            for key in (('down','exitBottom','over','under') if rush else ('up','down','exitTop','exitBottom','over','under')):
+                assert metrics[key]>0, line
+            print('PASS',line)
+    print('PASS',path,log.count('road=True path=True'),'routes')
+
+
+if __name__ == '__main__':
+    if not __debug__:
+        raise SystemExit('Run tests without -O')
+    check_release()
+    for path in sys.argv[1:]:
+        check_run(path)
