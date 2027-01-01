@@ -23,7 +23,7 @@ namespace Andi.Paternoster
         private readonly Dictionary<(V,V), SortedDictionary<int,int>> pending =
             new Dictionary<(V,V), SortedDictionary<int,int>>();
         private readonly Dictionary<(V,V), List<Rig>> columns = new Dictionary<(V,V), List<Rig>>();
-        private GameObject platform, wheel;
+        private GameObject platform, wheel, link, bearing;
         private readonly ConcurrentDictionary<V,Landing> stops = new ConcurrentDictionary<V,Landing>();
         private readonly ConcurrentDictionary<CharacterModel,LiftBoarding.Gate> passengers =
             new ConcurrentDictionary<CharacterModel,LiftBoarding.Gate>();
@@ -67,7 +67,7 @@ namespace Andi.Paternoster
         internal readonly Dictionary<CharacterModel,LiftBoarding.Gate> ObservedGate=new Dictionary<CharacterModel,LiftBoarding.Gate>();
         internal double SampleTime;
         internal int UpSamples,DownSamples,TopExits,BottomExits,TopTransfers,BottomTransfers;
-        internal int Unsupported, LoadedTurns, Tilted, MotionErrors, Waits, Boarded, Resumed;
+        internal int Unsupported, LoadedTurns, Tilted, MotionErrors, Waits, Boarded, Resumed, PinErrors, PinSamples;
         internal float PeakError;
         internal void CheckAssembly(bool modern,int rise)
         {
@@ -77,7 +77,7 @@ namespace Andi.Paternoster
                 if (list.Count!=1 || list[0].Modern!=modern)
                     throw new System.Exception("Incorrect circuit after assembly");
                 var rig=list[0];
-                int wheels=0,platforms=0;
+                int wheels=0,platforms=0,chains=0,bearings=0;
                 foreach (Transform item in rig.Root.transform)
                 {
                     if (!item.gameObject.activeInHierarchy ||
@@ -86,10 +86,20 @@ namespace Andi.Paternoster
                         throw new System.Exception("Missing lift rendering");
                     if (item.name.Contains("Wheel"))
                     {
-                        float y=item.localPosition.y;
-                        if (System.Math.Abs(y-(y>0?rise+1:Circuit.Bottom))>.001f)
+                        var pos=item.localPosition;
+                        var mount=Rig.Mount(pos.z>0?1:-1);
+                        if (System.Math.Abs(pos.y-mount.y-(pos.y>0?rise+Circuit.TopClearance:Circuit.Bottom))>.001f ||
+                            Mathf.Abs(pos.x-mount.x-.5f)>.001f || Mathf.Abs(pos.z-mount.z)>.001f)
                             throw new System.Exception("Wheel not at the end of the stack");
                         wheels++;
+                    }
+                    else if (item.name.Contains("Bearing")) bearings++;
+                    else if (item.name.Contains("Link"))
+                    {
+                        if (item.GetComponent<MeshFilter>().sharedMesh.vertexCount!=
+                            new Circuit(rise).LinkCount*link.GetComponent<MeshFilter>().sharedMesh.vertexCount)
+                            throw new System.Exception("Missing links");
+                        chains++;
                     }
                     else
                     {
@@ -97,9 +107,9 @@ namespace Andi.Paternoster
                         platforms++;
                     }
                 }
-                if (wheels!=(modern?2:0) || platforms<2)
+                if (wheels!=(modern?4:0) || bearings!=wheels || chains!=(modern?2:0) || platforms<2)
                     throw new System.Exception("Missing platforms or returns");
-                Debug.Log("[Lift] assembly rise="+rise+" wheels="+wheels+" platforms="+platforms);
+                Debug.Log("[Lift] assembly rise="+rise+" wheels="+wheels+" platforms="+platforms+" chains="+chains);
             }
         }
         internal void Report()
@@ -109,7 +119,7 @@ namespace Andi.Paternoster
                 " under="+BottomTransfers+" waits="+Waits+" boarded="+Boarded+
                 " resumed="+Resumed+" motionErrors="+MotionErrors+" peakMm="+Mathf.RoundToInt(PeakError*1000)+
                 " unsupported="+Unsupported+" loadedTurns="+LoadedTurns+
-                " tilted="+Tilted);
+                " tilted="+Tilted+" pinErrors="+PinErrors+" pins="+PinSamples);
         }
 #endif
 
@@ -192,7 +202,7 @@ namespace Andi.Paternoster
         public void Unload()
         {
             foreach (var list in columns.Values)
-                foreach (var rig in list) Object.Destroy(rig.Root);
+                foreach (var rig in list) rig.Dispose();
             columns.Clear();
             passengers.Clear();
             stops.Clear();
@@ -203,6 +213,8 @@ namespace Andi.Paternoster
             pending.Clear();
             Free(platform);
             Free(wheel);
+            Free(link);
+            Free(bearing);
         }
 
         private void UpdateColumns()
@@ -212,12 +224,14 @@ namespace Andi.Paternoster
                 var key=change.Key;
                 if (columns.TryGetValue(key,out var old))
                 {
-                    foreach (var rig in old) Object.Destroy(rig.Root);
+                    foreach (var rig in old) rig.Dispose();
                     columns.Remove(key);
                 }
                 if (change.Value.Count==0) continue;
                 if (!platform) platform=Part("Cabin");
                 if (!wheel) wheel=Part("Wheel");
+                if (!link) link=Part("Link");
+                if (!bearing) bearing=Part("Bearing");
                 var list=new List<Rig>();
                 columns.Add(key,list);
                 VisitStacks(change.Value,(start,rise,modern)=>{
@@ -285,6 +299,104 @@ namespace Andi.Paternoster
 #endif
         }
 
+        // Both strands are translations of one articulated mesh. Copy the
+        // game's material slots and build the index buffers just once.
+        private sealed class Chain
+        {
+            internal readonly Mesh Mesh;
+            private readonly Vector3[] source,normal,positions,normals;
+            private readonly Vector4[] tangent,tangents;
+            private readonly Vector2[] joints;
+            private readonly Circuit track;
+            private double lastTime=double.NaN;
+            private int lastCut;
+
+            internal Chain(Mesh prototype,Circuit track)
+            {
+                this.track=track;
+                int count=track.LinkCount;
+                source=prototype.vertices;
+                normal=prototype.normals;
+                tangent=prototype.tangents;
+                int size=count*source.Length;
+                positions=new Vector3[size];
+                normals=new Vector3[size];
+                tangents=new Vector4[size];
+                joints=new Vector2[count+1];
+                Mesh=new Mesh {name="Paternoster chain"};
+                if (size>65534) Mesh.indexFormat=UnityEngine.Rendering.IndexFormat.UInt32;
+                Mesh.MarkDynamic();
+                Mesh.vertices=positions;
+                Mesh.uv=Repeat(prototype.uv,count);
+                Mesh.colors32=Repeat(prototype.colors32,count);
+                Mesh.subMeshCount=prototype.subMeshCount;
+                for (int sub=0;sub<prototype.subMeshCount;sub++)
+                {
+                    var part=prototype.GetTriangles(sub);
+                    var indices=Repeat(part,count);
+                    for (int i=0;i<indices.Length;i++) indices[i]+=(i/part.Length)*source.Length;
+                    Mesh.SetTriangles(indices,sub,false);
+                }
+                Mesh.bounds=new Bounds(new Vector3(.5f,(float)track.Top/2,0),new Vector3(1.2f,(float)track.Top+2,.1f));
+            }
+
+            private static T[] Repeat<T>(T[] part,int count)
+            {
+                var result=new T[part.Length*count];
+                for (int i=0;i<count;i++) System.Array.Copy(part,0,result,i*part.Length,part.Length);
+                return result;
+            }
+
+            internal void Tick(double time,int cut)
+            {
+                if (lastTime==time && lastCut==cut) return;
+                lastTime=time;
+                lastCut=cut;
+                int count=track.LinkCount;
+                for (int i=0;i<count;i++)
+                {
+                    track.Position(track.LinkPhase(i,time),out var x,out var y);
+                    joints[i]=new Vector2((float)x,(float)y);
+                }
+                joints[count]=joints[0];
+                for (int i=0,k=0;i<count;i++)
+                {
+                    var a=joints[i];
+                    if (a.y>=cut && joints[i+1].y>=cut)
+                    {
+                        // Collapse hidden links to avoid drawing a band across a sliced tower.
+                        System.Array.Clear(positions,k,source.Length);
+                        k+=source.Length;
+                        continue;
+                    }
+                    var d=joints[i+1]-a;
+                    var t=d.normalized;
+                    // The unit link runs along local Y. Only its length changes
+                    // slightly on a bend so that the pins meet exactly.
+                    for (int j=0;j<source.Length;j++,k++)
+                    {
+                        var v=source[j];
+                        var n=normal[j];
+                        var u=tangent[j];
+                        positions[k]=new Vector3(a.x+t.y*v.x+d.x*v.y,
+                            Mathf.Min(cut,a.y-t.x*v.x+d.y*v.y),v.z);
+                        normals[k]=new Vector3(t.y*n.x+t.x*n.y,t.y*n.y-t.x*n.x,n.z);
+                        tangents[k]=new Vector4(t.y*u.x+t.x*u.y,t.y*u.y-t.x*u.x,u.z,u.w);
+                    }
+                }
+                Mesh.vertices=positions;
+                Mesh.normals=normals;
+                Mesh.tangents=tangents;
+            }
+#if PROBE
+            internal Vector3 Pin(int car)
+            {
+                var p=joints[car*track.LinksPerCar];
+                return new Vector3(p.x,p.y,0);
+            }
+#endif
+        }
+
         private sealed class Rig
         {
             internal readonly GameObject Root=new GameObject("Paternoster circuit");
@@ -293,7 +405,10 @@ namespace Andi.Paternoster
             private readonly Circuit track;
             private readonly int rise;
             private readonly Transform[] cars;
-            private readonly Transform upper,lower;
+            private readonly Transform[] wheels,strands,bearings;
+            private readonly Chain chain;
+            internal static Vector3 Mount(int side) => new Vector3(side*Circuit.PinX,
+                side>0?Circuit.PinHigh:Circuit.PinLow,side*Circuit.PinZ);
 #if PROBE
             private double last=-1;
             private readonly HashSet<CharacterModel> riding=new HashSet<CharacterModel>();
@@ -311,9 +426,29 @@ namespace Andi.Paternoster
                 for (int i=0;i<cars.Length;i++)
                     cars[i]=Spawn(system.platform,modern?Vector3.zero:new Vector3(i%2,i/2,0));
                 if (!modern) return;
-                upper=Spawn(system.wheel,new Vector3(.5f,(float)track.Top,-.46f));
-                lower=Spawn(system.wheel,new Vector3(.5f,(float)Circuit.Bottom,-.46f));
-                upper.localScale=lower.localScale=new Vector3(1,1,.35f);
+                wheels=new Transform[4];
+                bearings=new Transform[4];
+                strands=new Transform[2];
+                chain=new Chain(system.link.GetComponent<MeshFilter>().sharedMesh,track);
+                for (int i=0;i<2;i++)
+                {
+                    var mount=Mount(2*i-1);
+                    strands[i]=Spawn(system.link,mount);
+                    strands[i].GetComponent<MeshFilter>().sharedMesh=chain.Mesh;
+                    wheels[2*i]=Spawn(system.wheel,mount+new Vector3(.5f,(float)track.Top,0));
+                    wheels[2*i+1]=Spawn(system.wheel,mount+new Vector3(.5f,(float)Circuit.Bottom,0));
+                }
+                for (int i=0;i<wheels.Length;i++)
+                {
+                    bearings[i]=Spawn(system.bearing,wheels[i].localPosition);
+                    if (i<2) bearings[i].localRotation=Quaternion.AngleAxis(180,Vector3.up);
+                }
+            }
+
+            internal void Dispose()
+            {
+                if (chain!=null) Object.Destroy(chain.Mesh);
+                Object.Destroy(Root);
             }
 
             private Transform Spawn(GameObject source,Vector3 position)
@@ -361,15 +496,29 @@ namespace Andi.Paternoster
                     return;
                 }
                 var rotation=Quaternion.AngleAxis((float)(-now*Circuit.Speed*2*180/System.Math.PI%360),Vector3.forward);
-                upper.localRotation=lower.localRotation=rotation;
-                Show(upper,level);
-                Show(lower,level);
+                for (int i=0;i<wheels.Length;i++)
+                {
+                    wheels[i].localRotation=rotation;
+                    Show(wheels[i],level);
+                    Show(bearings[i],level);
+                }
+                int cut=level+1-Mathf.RoundToInt(Root.transform.position.y);
+                foreach (var strand in strands)
+                    if (strand.gameObject.activeSelf!=(cut>=0)) strand.gameObject.SetActive(cut>=0);
+                if (cut>=0) chain.Tick(now,cut);
                 for(int i=0;i<cars.Length;i++)
                 {
                     double phase=track.Phase(i,now);
                     track.Position(phase,out double x,out double y);
                     var pos=new Vector3((float)x,(float)y,0);
 #if PROBE
+                    if (cut>=0)
+                    for (int side=0;side<2;side++)
+                    {
+                        var pin=chain.Pin(i)+strands[side].localPosition;
+                        if ((pin-pos-Mount(2*side-1)).sqrMagnitude>1e-8f) system.PinErrors++;
+                        system.PinSamples++;
+                    }
                     if(last>=0)
                     {
                         var prev=cars[i].localPosition;

@@ -15,7 +15,7 @@
 
 ## Synchronisation der Kabinen
 
-* Bei unveränderter Anlage haben alle Plattformen eine feste Position an derselben umlaufenden Kette. Die Anzahl hängt ausschließlich von der Förderhöhe ab. Mindestabstand entlang der Kette 1,65 Blöcke, gemeinsame Geschwindigkeit 1,15 Blöcke pro Spielsekunde. Die Simulation kann pausiert werden.
+* Bei unveränderter Anlage haben alle Plattformen eine feste Position an zwei synchron umlaufenden Ketten. Zwei diagonal versetzte Bolzen verbinden die waagerechten Plattformen mit den Ketten. Die Anzahl der Plattformen hängt ausschließlich von der Förderhöhe ab. Mindestabstand entlang der Kette 1,65 Blöcke, gemeinsame Geschwindigkeit 1,15 Blöcke pro Spielsekunde. Die Simulation kann pausiert werden.
 * Am Einstieg wartet der Biber auf der Wegseite bis zur nächsten passenden Durchfahrt. Die Plattform steht zu keinem Zeitpunkt für den Ein- oder Ausstieg still. Der Biber setzt beim Passieren der Kante über und verlässt den Schacht vor der Umkehr. Das gilt auch mit Waren.
 * Die Kapazität beträgt vier Fahrgäste pro Plattform in einer 2×2-Anordnung. An jedem Eingang gilt die Ankunftsreihenfolge. Ein Biber reserviert seinen Platz für die gesamte Fahrt. Am Zwischenhalt können nur freie Plätze vergeben werden. Weitere Biber warten auf die nächste passende Kabine. Weder Überholen noch Nachspringen oder Zusatzplattformen sind zulässig.
 
@@ -31,4 +31,8 @@ Mit vier Anlagen und je vier Plätzen stehen bei gleichmäßiger Verteilung rech
 
 ### Baukosten und Wegkosten
 
-Das Grundmodul kostet acht Stämme und zwölf Bretter in [build.py](build.py). Die Verlängerung kostet vier Stämme und sechs Bretter in [Paternoster.blueprint.json](Paternoster.blueprint.json). Beide sind ohne Forschung verfügbar. Die Suchkosten pro Ebene in [Paternoster.cs](Paternoster.cs) betragen 1,25. Je Haltepaar kalkuliert die Suche zusätzlich zwei Schritte für Ein- und Ausstieg. Die Fahrgeschwindigkeit in [Circuit.cs](Circuit.cs) ist davon unabhängig. Die Suche kennt die konkrete Wartezeit am Schacht noch nicht. Die Balance bleibt vorläufig.
+Das Grundmodul kostet 8 Rohholz, 12 Bretter und 6 Metallblöcke in [build.py](build.py). Vier Metallblöcke entfallen auf die vier gelagerten Räder und zwei auf die Ketten. Eine Verlängerung benötigt 4 Rohholz, 6 Bretter und 2 Metallblöcke in [Paternoster.blueprint.json](Paternoster.blueprint.json). Sie verlängert beide Ketten und versetzt die vorhandene obere Umkehr. Das Rezept verwendet für beide Fraktionen das Spielgut `MetalBlock`. Beide Bauteile sind ohne Forschung verfügbar.
+
+Die Verfügbarkeit von Metallblöcken bestimmt den Bauzeitpunkt. Für den Aufzug ist keine eigene Forschung und keine Prüfung auf eine örtliche Schmelzhütte vorgesehen. Auch angelieferte Metallblöcke können verbaut werden.
+
+Die Suchkosten pro Ebene in [Paternoster.cs](Paternoster.cs) betragen 1,25. Je Haltepaar kalkuliert die Suche zusätzlich zwei Schritte für Ein- und Ausstieg. Die Fahrgeschwindigkeit in [Circuit.cs](Circuit.cs) ist davon unabhängig. Die Suche kennt die konkrete Wartezeit am Schacht noch nicht. Die Balance bleibt vorläufig.

@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.3.2 · Metall für die Mechanik
+
+- Zum Bau des Grundmoduls werden zusätzlich 6 Metallblöcke benötigt, für jede Verlängerung 2. Die Kosten für Holz, Bretter und Forschung bleiben gleich.
+
+## 0.3.1 · Lokaler Kettenprototyp
+
+- Zwei synchronisierte Ketten, vier Umlenkräder mit Achslagern und zwei Befestigungsbolzen pro Plattform. Die Umkehr nutzt mehr Raum im obersten und untersten Block. Die Höhe der Halte und die Fahrgeschwindigkeit bleiben gleich.
+- Die Anzahl der Kabinen und die Wartezeit können sich mit der neuen Umlauflänge ändern.
+- Wenn ein Bild den Ausstieg überspringt und der Biber auf dem Weg schon steht, übernimmt das Modell dort die Position des Bibers.
+
 ## 0.3.0 · Beidseitige Zugänge
 
 - Beide Längsseiten können pro Etage unabhängig angeschlossen werden. Jede Fahrt wechselt die Höhe. Die vier Plätze je Kabine werden gemeinsam vergeben.

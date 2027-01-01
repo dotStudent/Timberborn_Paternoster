@@ -28,14 +28,14 @@ def frame(finished, levels=1):
     def structure(box):
         height = levels if finished else .25
         for x in (.035, 1.965):
-            for z in (.055, .945):
-                box((x, height/2, z), (.065, height, .085))
+            for z in (.070, .930):
+                box((x, height/2, z), (.065, height, .135))
             if finished:
                 box((x, height/2, .5), (.044, height, .055), 1)
                 for level in range(levels):
                     box((x, level+.50, .5), (.058, .06, .89))
-        for z in (.032, .968):
-            box((1, height-.04, z), (1.98, .075, .06))
+        for z in (.011, .989):
+            box((1, height-.04, z), (1.98, .075, .020))
         for x in (.5, 1.5):
             if not finished:
                 box((x, .055, .5), (.82,.09,.78), 1)
@@ -44,13 +44,13 @@ def frame(finished, levels=1):
             for level in range(1,levels+1):
                 direction = 1 if x < 1 else -1
                 for face in (-1, 1):
-                    box((x, level-.035, .5+face*.46), (.88,.07,.08), 1)
+                    box((x, level-.035, .5+face*.46), (.68,.07,.08), 1)
                     box((x, level-.10, .5+face*.455), (.28,.18,.060))
                     for side in (-1, 1):
                         box((x+side*.048, level-.10, .5+face*.492),
                             (.14,.036,.014), 1, -side*direction*tau/9)
         if levels>1:
-            box((1,.075,.5),(1.92,.13,.80))
+            box((1,.004,.5),(1.92,.008,.80))
     return timbermesh('Paternoster',structure)
 
 
@@ -58,30 +58,53 @@ def cabin():
     def platform(box):
         # Local origin at the deck centre, both long sides open.
         for i in range(6):
-            box((0,-.035,-.35+i*.14),(.84,.07,.138),1)
+            box((0,-.023,-.35+i*.14),(.84,.046,.138),1)
         for x in (-.31,.31):
-            box((x,-.089,0),(.085,.04,.78))
+            box((x,-.054,0),(.085,.018,.78))
         for side in (-1,1):
             x = side*.383
             for z in (-.31,.31):
                 box((x,.145,z),(.054,.31,.05))
             box((x,.285,0),(.064,.055,.68),1)
-            box((side*.43,-.025,0),(.061,.115,.10))
+            # Opposite corners, same offsets as Circuit.Pin* in the runtime.
+            y=-.022 if side>0 else -.043
+            box((side*.385,y,side*.387),(.071,.044,.080))
+            box((side*.385,y,side*.440),(.032,.032,.075),1)
     return timbermesh('Cabin',platform)
 
 
 def wheel():
     def pulley(box):
-        for i in range(20):
-            angle = tau*i/20
-            box((.442*cos(angle),.442*sin(angle),0),(.068,.145,.07),0,angle)
+        for i in range(28):
+            angle = tau*i/28
+            box((.421*cos(angle),.421*sin(angle),0),(.072,.099,.042),0,angle)
             if i%2==0:
-                box((.481*cos(angle),.481*sin(angle),0),(.046,.065,.06),1,angle)
+                box((.425*cos(angle),.425*sin(angle),0),(.030,.030,.053),1,angle)
         for i in range(4):
-            box((0,0,0),(.846,.045,.045),1,i*tau/8)
-        box((0,0,0),(.155,.155,.13))
-        box((0,0,.074),(.083,.083,.045),1)
+            box((0,0,0),(.806,.052,.034),1,i*tau/8)
+        box((0,0,0),(.155,.155,.044))
+        box((0,0,0),(.083,.083,.054),1)
     return timbermesh('ReturnWheel',pulley)
+
+
+def link():
+    def joint(box):
+        # Unit length along +Y. The animated mesh joins consecutive pin centres.
+        box((0,.50,0),(.041,.95,.026),1)
+        box((0,0,0),(.058,.30,.043))
+        box((0,0,0),(.027,.16,.054),1)
+    return timbermesh('ChainLink',joint)
+
+
+def bearing():
+    def bracket(box):
+        # The rear bracket is rotated 180 degrees about the vertical axis.
+        box((-.385,0,.039),(1.98,.057,.018))
+        box((0,0,.039),(.184,.148,.019),1)
+        box((0,0,.024),(.065,.065,.051))
+        for side in (-1,1):
+            box((side*.065,0,.046),(.022,.022,.008))
+    return timbermesh('Bearing',bracket)
 
 
 def timbermesh(name, draw):

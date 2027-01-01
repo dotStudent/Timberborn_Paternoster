@@ -14,8 +14,8 @@ def check_release():
         assert archive.testzip() is None
         assert all(p.startswith('Paternoster/') and '..' not in p for p in archive.namelist())
         files = {p.removeprefix('Paternoster/'):archive.read(p) for p in archive.namelist()}
-    assert len(files)==15 and b'Probe' not in files['Paternoster.dll']
-    for part in ('Cabin','Wheel'):
+    assert len(files)==17 and b'Probe' not in files['Paternoster.dll']
+    for part in ('Cabin','Wheel','Link','Bearing'):
         raw=zlib.decompress(files[folder+part+'.Model.timbermesh'])
         assert b'BaseWoodCommon' in raw and b'BaseWoodCommon_Amber' in raw
     assert files['Paternoster.dll'].startswith(b'MZ')
@@ -33,6 +33,10 @@ def check_release():
     label = bp['LabeledEntitySpec']
     main = json.loads(files[folder+'PaternosterStart.blueprint.json'])
     assert main['TemplateSpec']['TemplateName']=='PaternosterStart'
+    for spec,amounts in ((main,(8,12,6)),(bp,(4,6,2))):
+        assert spec['BuildingSpec']['BuildingCost']==[
+            {'Id':good,'Amount':count} for good,count in zip(('Log','Plank','MetalBlock'),amounts)]
+        assert spec['BuildingSpec']['ScienceCost']==0
     base = main['BlockObjectSpec']
     assert base['Size']==dict(X=2,Y=1,Z=4) and len(base['Blocks'])==8
     for i,cell in enumerate(base['Blocks']):
@@ -51,6 +55,9 @@ def check_release():
         rows = csv.DictReader(io.StringIO(files[f'Localizations/{lang}_Paternoster.csv'].decode()))
         assert {r['ID'] for r in rows if r['Text']}==keys|{'Andi.Paternoster.Alignment'}
     with zipfile.ZipFile(data/'StreamingAssets/Modding/Blueprints.zip') as base:
+        for item in main['BuildingSpec']['BuildingCost']:
+            good=item['Id']
+            assert json.loads(base.read(f'Goods/Good.{good}.blueprint.json'))['GoodSpec']['Id']==good
         for faction in ('Folktails','IronTeeth'):
             path = f'TemplateCollections/TemplateCollection.Buildings.{faction}.blueprint.json'
             spec = json.loads(files[path])['TemplateCollectionSpec']
@@ -63,7 +70,7 @@ def check_release():
             raw = zlib.decompress(files[model['TimbermeshSpec']['Model']+'.timbermesh'])
             for name in ('BaseWoodCommon','BaseWoodCommon_Amber'):
                 assert name in names and name.encode() in raw
-    print('PASS package, geometry references, no static shaft paths, localizations and collections')
+    print('PASS package, recipes, zero research costs, geometry references, no static shaft paths, localizations and collections')
 
 
 def check_run(path):
@@ -72,9 +79,15 @@ def check_run(path):
     assert 'Exception:' not in log and '[Lift] routes passed' in log
     assert '[Lift] no shaft destinations' in log
     assert log.count('road=True path=True')>=9
+    version = re.search(r'Paternoster \(Prototype\) \(v(\d+\.\d+\.\d+)\)',log)
+    release = tuple(map(int,version[1].split('.'))) if version else (0,0,0)
     rails = re.findall(r'\[Lift\] rail h=(\d+) lanes=(\d+) open=(True|False)',log)
     if '[Lift] build queued=' in log:
         assert '[Lift] build passed' in log
+        if release >= (0,3,2):
+            assert '[Lift] base unfinished without metal, supplied=10' in log
+            assert '[Lift] metal consumed=10 remaining=0' in log
+            print('PASS', path, '10 metal blocks for base and two extensions')
         assert rails == [(str(h),'2','True') for h in range(4)]
         pit = 'entryStairs=0' in log
         assert f'build queued={9 if pit else 12} entryStairs={0 if pit else 1}' in log
@@ -86,7 +99,9 @@ def check_run(path):
         print('PASS', path, len(parts), 'constructed sites, 4 stops, 9 routes')
         return
     both='[Lift] both sides passed' in log
-    if rails or (re.search(r'Paternoster \(Prototype\) \(v0\.(2\.(9|10)|3\.0)\)',log) and '[Lift] reload' not in log):
+    if release >= (0,3,1):
+        assert re.search(r'assembly rise=3 wheels=4 platforms=\d+ chains=2',log)
+    if rails or (release >= (0,2,9) and '[Lift] reload' not in log):
         expected = [('0','2','True'), ('3','2','True')]
         if '[Lift] reload' not in log:
             staged = '[Lift] extended' in log
@@ -155,6 +170,9 @@ def check_run(path):
             metrics={k:int(v) for k,v in re.findall(r'(\w+)=(\d+)',line)}
             assert metrics['unsupported']==metrics['loadedTurns']==0, line
             assert metrics.get('tilted',0)==0, line
+            if 'pins' in metrics:
+                assert metrics['pins']>0 and metrics['pinErrors']==0, line
+                assert re.search(r'assembly rise=3 wheels=4 platforms=\d+ chains=2',log)
             if 'motionErrors' in metrics:
                 assert metrics['motionErrors']==0 and metrics['waits']>=metrics['boarded']>0, line
             for key in (('down','exitBottom','over','under') if rush else ('up','down','exitTop','exitBottom','over','under')):

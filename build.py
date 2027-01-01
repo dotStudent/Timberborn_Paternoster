@@ -5,7 +5,7 @@ import json
 import subprocess
 import zipfile
 import os
-from assets import frame, icon, cabin, wheel
+from assets import frame, icon, cabin, wheel, link, bearing
 
 root = Path(__file__).resolve().parent
 game = Path(os.environ.get('TIMBERBORN_DIR', r'C:\Program Files (x86)\Steam\steamapps\common\Timberborn'))
@@ -46,7 +46,9 @@ def main_blueprint(source, height):
     del spec['PaternosterExtensionSpec']
     spec['TemplateSpec']['TemplateName'] = 'PaternosterStart'
     spec['PlaceableBlockObjectSpec']['ToolOrder'] = 34
-    spec['BuildingSpec']['BuildingCost'] = [{'Id':'Log','Amount':8}, {'Id':'Plank','Amount':12}]
+    # Four return wheels and the first pair of chain runs.
+    spec['BuildingSpec']['BuildingCost'] = [
+        {'Id':'Log','Amount':8}, {'Id':'Plank','Amount':12}, {'Id':'MetalBlock','Amount':6}]
     spec['LabeledEntitySpec'].update(DisplayNameLocKey='Andi.Paternoster.Main',
                                      DescriptionLocKey='Andi.Paternoster.Access')
     block = spec['BlockObjectSpec']
@@ -73,6 +75,8 @@ def build(probe):
     files[folder+'Start.Model.timbermesh'] = frame(True,height)
     files[folder+'Cabin.Model.timbermesh'] = cabin()
     files[folder+'Wheel.Model.timbermesh'] = wheel()
+    files[folder+'Link.Model.timbermesh'] = link()
+    files[folder+'Bearing.Model.timbermesh'] = bearing()
     for faction in ('Folktails','IronTeeth'):
         key = 'Buildings.'+faction
         collection = {'TemplateCollectionSpec':{'CollectionId':key,

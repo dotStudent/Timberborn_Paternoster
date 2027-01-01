@@ -20,5 +20,5 @@
 3. Mittleren Segmentabriss, gesperrten Abriss tragender Teile, Wiederaufbau, Speichern während der Fahrt und Laden einer laufenden Baustelle testen. Wegabriss zusätzlich bei Ankunft und während der Abfahrt messen.
 4. Normale Gebäude über der Anlage und Anlagen auf bestehenden Gebäuden prüfen. Verhalten eines vollständig überbauten Halts festlegen.
 5. Höhen 2 und 3 mit echten Endpunkten ohne Zwischenstopps ergänzen. 3+3+2+1, hohe Stapel und große Kolonien testen. Be- und Entladung in beiden Richtungen, Bots, Bezirksgrenzen und Wegkosten messen.
-6. Tatsächliche Wegwahl und Wartezeiten an vier parallelen Anlagen mit 300 Bibern testen. Laufzeit in großen Kolonien messen. Kette, Modelle und Balancing verfeinern.
+6. Tatsächliche Wegwahl und Wartezeiten an vier parallelen Anlagen mit 300 Bibern testen. Aufwand der animierten Ketten für viele hohe Anlagen messen. Sichtbarkeit bei ausgeblendeten Etagen und Übergänge mit großen Waren prüfen.
 7. Workshop erst nach Abnahme und ausdrücklicher Freigabe. Vorher Veröffentlichungsrechte, Versionsmigration, Vorschau und Übersetzungen prüfen.

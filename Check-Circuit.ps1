@@ -78,7 +78,12 @@ namespace Andi.Paternoster
                             c.Position(end,out var a,out var b);
                             var d=Math.Sqrt((a-x)*(a-x)+(b-y)*(b-y));
                             if(d>dt*Circuit.Speed+1e-7 || (d==0 && dt>0)) throw new Exception("Jump or stop");
-                            if(x<0 || x>1 || y<-.721 || y>rise+1.501) throw new Exception("Bounds");
+                            if(x<0 || x>1 || y-.065<-.992 || y+.313>rise+2) throw new Exception("Cabin bounds");
+                            c.Position(c.LinkPhase(i*c.LinksPerCar,time),out var pinX,out var pinY);
+                            Equal(pinX,x,"Pin X"); Equal(pinY,y,"Pin Y");
+                            if(pinX-Circuit.PinX-.03<-.5 || pinX+Circuit.PinX+.03>1.5 ||
+                               pinY+Circuit.PinLow-.03< -1 || pinY+Circuit.PinHigh+.03>rise+2 ||
+                               Circuit.PinZ+.027>.5) throw new Exception("Chain bounds");
                             if (x>.0001 && x<.9999 && y>=0 && y<=rise) throw new Exception("Passenger crossover");
                             frames++;
                         }

@@ -170,7 +170,19 @@ namespace Andi.Paternoster
                 var spacing=side*(column*.155f);
                 double elapsed=now-Due-Circuit.SillSeconds;
                 double left=Arrival-now;
-                if (left < -Circuit.SillSeconds) return false;
+                if (left < -Circuit.SillSeconds)
+                {
+                    // A frame may skip the entire step off the sill. When the
+                    // walker has already stopped on the landing there may be
+                    // no subsequent movement tick to move its model off the deck.
+                    var visible=model.Position-End;
+                    var actual=model.Transform.position;
+                    if (Mathf.Abs(visible.y)<.45f && Mathf.Abs(Vector3.Dot(visible,side))<.5f &&
+                        Mathf.Abs(Vector3.Dot(visible,Leave))<.5f &&
+                        Mathf.Abs(actual.y-End.y)<.01f && Vector3.Dot(actual-End,Leave)>=.5f)
+                        model.Position=actual;
+                    return false;
+                }
                 if (elapsed<0)
                     model.Position=Start+spacing+Outward*Mathf.Lerp(Threshold,Circuit.DeckEdge,(float)((now-Due)/Circuit.SillSeconds));
                 else if (left<0)

@@ -8,7 +8,10 @@ namespace Andi.Paternoster
     internal readonly struct Circuit
     {
         internal const double Speed=1.15;
-        internal const double Bottom=-.22;
+        internal const double Bottom=-.425;
+        internal const double TopClearance=1.14;
+        internal const float PinX=.385f,PinZ=.45f;
+        internal const float PinHigh=-.022f,PinLow=-.043f;
         internal const double Arc=Math.PI/2;
         internal const double MinimumPitch=1.65;
         // The fixed 0.08-block sill spans local depth 0.42 through 0.50.
@@ -19,21 +22,26 @@ namespace Andi.Paternoster
         internal const double GatherSeconds=.26;
         internal const double ApproachSeconds=.36;
         internal readonly double Top, Straight, Length, Pitch;
-        internal readonly int Count;
+        internal readonly int Count,LinksPerCar;
+        internal int LinkCount => Count*LinksPerCar;
 
         internal Circuit(int rise)
         {
-            Top=rise+1;
+            Top=rise+TopClearance;
             Straight=Top-Bottom;
             Length=2*(Straight+Arc);
             Count=Math.Max(2,(int)Math.Floor(Length/MinimumPitch));
             Pitch=Length/Count;
+            // A cabin pin always replaces a joint, including on the curves.
+            LinksPerCar=(int)Math.Round(Pitch/.16);
         }
 
         private static double Wrap(double s,double length) => s-length*Math.Floor(s/length);
         internal double At(int lane,double height) =>
             lane==0 ? height-Bottom : Straight+Arc+Top-height;
         internal double Phase(int index,double time) => Wrap(time*Speed+index*Pitch,Length);
+        internal double LinkPhase(int index,double time) =>
+            Wrap(time*Speed+index*(Pitch/LinksPerCar),Length);
         internal double NextPass(double stop,double time)
         {
             double earliest=time+.025;

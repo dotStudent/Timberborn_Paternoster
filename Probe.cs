@@ -107,6 +107,11 @@ namespace Andi.Paternoster.Tests
         private readonly Dictionary<GoodCarrier,Vector3> previous = new Dictionary<GoodCarrier,Vector3>();
         private int maxRiders;
         private readonly bool capture=Environment.GetCommandLineArgs().Contains("-liftView");
+        private readonly bool movie=Environment.GetCommandLineArgs().Contains("-chainMovie");
+        private readonly bool lowerTurn=Environment.GetCommandLineArgs().Contains("-lowerTurn");
+        private readonly bool followTurn=Environment.GetCommandLineArgs().Contains("-followTurn");
+        private int FirstFrame => followTurn?650:560;
+        private string moviePath;
         private bool sideView, downView;
         private bool legacy;
         private readonly bool interrupt = Environment.GetCommandLineArgs().Contains("-interruptLift");
@@ -149,6 +154,7 @@ namespace Andi.Paternoster.Tests
             var args=Environment.GetCommandLineArgs();
             int index=Array.IndexOf(args,"-logFile");
             if (index<0 || index+1>=args.Length) return;
+            bool filming=movie && frame>=FirstFrame && frame<FirstFrame+180;
             var output=System.IO.Path.ChangeExtension(args[index+1],"lift"+frame+".png");
             var cameraObject=new GameObject("Paternoster test view");
             var camera=cameraObject.AddComponent<Camera>();
@@ -169,17 +175,36 @@ namespace Andi.Paternoster.Tests
                     target=NavigationCoordinateSystem.GridToWorld(origin+Height*Z)+new Vector3(.5f,.14f,cross?-.6f:.6f);
                     camera.transform.position=target+new Vector3(3,cross?5:8,cross?-7:7);
                 }
+                if (filming)
+                {
+                    bool detail=frame<644;
+                    camera.orthographicSize=detail?1.92f:3.58f;
+                    target=NavigationCoordinateSystem.GridToWorld(origin)+new Vector3(.5f,detail?3.48f:1.85f,0);
+                    camera.transform.position=target+(detail?new Vector3(-3.2f,3.8f,-8):new Vector3(4.5f,2.4f,-9));
+                    if (lowerTurn || followTurn)
+                    {
+                        // Keep the entire lower arc in view, including the space below the landing.
+                        float angle=followTurn?.51f:Mathf.Lerp(-.48f,.47f,Mathf.SmoothStep(0,1,(frame-560)/179f));
+                        camera.orthographicSize=1.56f;
+                        target=NavigationCoordinateSystem.GridToWorld(origin)+new Vector3(.5f,.19f,0);
+                        camera.transform.position=target+new Vector3(2.6f*Mathf.Sin(angle),.9f,-2.6f*Mathf.Cos(angle));
+                    }
+                    if (moviePath==null)
+                        moviePath=System.IO.Path.ChangeExtension(args[index+1],"lift.mjpg");
+                }
                 camera.transform.LookAt(target);
                 camera.Render();
                 RenderTexture.active=texture;
                 picture.ReadPixels(new Rect(0,0,860,1040),0,0);
                 picture.Apply();
-                using (var file=System.IO.File.Open(output,System.IO.FileMode.CreateNew))
+                using (var file=System.IO.File.Open(filming?moviePath:output,
+                    filming && frame>FirstFrame?System.IO.FileMode.Append:System.IO.FileMode.CreateNew,
+                    System.IO.FileAccess.Write))
                 {
-                    var bytes=picture.EncodeToPNG();
+                    var bytes=filming?picture.EncodeToJPG(95):picture.EncodeToPNG();
                     file.Write(bytes,0,bytes.Length);
                 }
-                Log("view "+frame);
+                if (!filming || frame==FirstFrame || frame==FirstFrame+179) Log("view "+frame+" time="+Time.timeAsDouble);
             }
             finally
             {
@@ -316,11 +341,17 @@ namespace Andi.Paternoster.Tests
             Log("site " + site.Coordinates);
         }
 
+        private SimpleOutputInventory buildSupply;
+        private int metalAtStart;
+
         private void SetupBuild(BlockObject center)
         {
-            var inv=center.GetComponent<SimpleOutputInventory>().Inventory;
+            buildSupply=center.GetComponent<SimpleOutputInventory>();
+            var inv=buildSupply.Inventory;
             foreach (var id in new[]{"Log","Plank"})
                 inv.GiveExistingIgnoringCapacity(new GoodAmount(id,90));
+            metalAtStart=inv.AmountInStock("MetalBlock");
+            if (metalAtStart!=0) throw new Exception("Expected no initial metal");
             if (StartConfig.Staged)
             {
                 terrain.UnsetTerrain(origin-Z,1);
@@ -352,6 +383,13 @@ namespace Andi.Paternoster.Tests
         private void CheckBuild()
         {
             if (frame%25!=0) return;
+            if (frame==450)
+            {
+                if (first.IsFinished) throw new Exception("Base built without metal");
+                var inv=buildSupply.Inventory;
+                inv.GiveExistingIgnoringCapacity(new GoodAmount("MetalBlock",10));
+                Log("base unfinished without metal, supplied="+inv.AmountInStock("MetalBlock"));
+            }
             foreach (var obj in work.Where(o=>o.IsFinished).ToList())
             {
                 var name=obj.GetComponent<TemplateSpec>().TemplateName;
@@ -371,6 +409,9 @@ namespace Andi.Paternoster.Tests
             if (work.Count!=0) return;
             if (builtAt==0) builtAt=frame;
             if (frame<builtAt+50) return;
+            var remaining=buildSupply.Inventory.AmountInStock("MetalBlock");
+            if (remaining!=metalAtStart) throw new Exception("Unexpected remaining metal "+remaining);
+            Log("metal consumed=10 remaining="+remaining);
             for (int h=0;h<=Height;h++) Rail(h,true);
             CheckShafts();
             for(int i=0;i<2;i++)
@@ -797,6 +838,12 @@ namespace Andi.Paternoster.Tests
                     else speed.ChangeSpeed(3f);
                 }
                 if (frame==550 && loader.IsNewGame) Log("time scale="+Time.timeScale);
+                if (movie && loader.IsNewGame)
+                {
+                    if (frame==559) { speed.ChangeSpeed(1f); Time.captureDeltaTime=1f/30; }
+                    if (frame>=FirstFrame && frame<FirstFrame+180) animation.Capture=View;
+                    if (frame==FirstFrame+180) { Time.captureDeltaTime=0; speed.ChangeSpeed(3f); }
+                }
                 if (rush && frame>=560 && loader.IsNewGame)
                 {
                     Rush();

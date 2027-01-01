@@ -1,5 +1,24 @@
 # Testprotokoll
 
+## 0.3.2 · Metallblöcke für beide Bauteile
+
+* Das Paket enthält für beide Fraktionen dieselben Baupläne. `verify.py` prüft alle drei Warenkennungen gegen die installierten Spielvorlagen, beide Rezepte und jeweils 0 Wissenschaftspunkte.
+* `-buildLift` beginnt mit Holz und Brettern im Bezirkszentrum. Bei Bild 450 muss das Grundmodul noch im Bau sein. Erst dann erhält das Zentrum zehn Metallblöcke. Nach Abschluss der Arbeiten prüft der Test den Restbestand und die Wege.
+* Lauf 72, Eisenzähne, PaternosterTest10412, `-buildLift -stagedLift`. Grundmodul, zwei Verlängerungen und sechs Stege fertiggestellt. Zehn Metallblöcke verbraucht, vier Halte und neun Routenprüfungen erfolgreich.
+* Lauf 73, Rustikalruten, PaternosterTest34532, `-buildLift -rearBuild`. Die um 180° gedrehte Anlage mit Eingangstreppe und acht Stegen verbrauchte ebenfalls zehn Metallblöcke. Vier Halte und neun Routenprüfungen erfolgreich.
+* `python -B verify.py run72.log run73.log` bestanden. Reguläres Paket zweimal mit identischer SHA-256-Prüfsumme `B9E39F41BB8C1CBFB113511945E6D4BEB11EF2C447842240DDD09A5BF5ADAD56` gebaut. Normale DLL installiert und verglichen. Bereits begonnene Baustellen aus älteren Spielständen wurden mit dem neuen Rezept noch nicht geprüft.
+
+## 0.3.1 · Lokaler Kettenprototyp · 01.01.2027
+
+* Lauf 66, Eisenzähne, `-stagedLift -railView -liftView -liftSpeed300`. Das Grundmodul und der verlängerte Aufzug hatten jeweils vier Räder und zwei Ketten. Warenlieferung, 16 Routen und 18.980 Positionsvergleiche der Kettenbolzen erfolgreich. Danach kamen feste Achslager hinzu.
+* Lauf 67, Eisenzähne, `-stagedLift -rushLift -bothLift -liftSpeed300 -railView`. Alle 27 Fahrgäste erreichten ihr Ziel. 48 Routen, maximal vier Biber pro Kabine, gemeinsame Nutzung von beiden Seiten. Bei 19.260 Bolzenvergleichen keine Abweichungen. Keine Sprünge oder besetzten Umkehrfahrten erkannt.
+* Lauf 68, Rustikalruten, `-rushLift -chainMovie`. Nach der Aufnahme blieb im zweiten Durchgang ein sichtbares Modell knapp über der unteren Ausstiegskante stehen. 17 von 18 Ankünften wurden erkannt. Nach dem Ablauf der Ausstiegszeit gleicht die Darstellung jetzt ein noch im Schacht befindliches Modell mit der erreichten Wegposition ab.
+* Lauf 69, Rustikalruten, `-rushLift -chainMovie -lowerTurn`. Nach der Korrektur kamen alle 18 Fahrgäste an, ohne Sprünge oder Fahrgäste auf einer Umkehr. 15.540 Bolzenvergleiche bestanden. Bei Andrang stehen Wartende weiterhin zeitweise dicht beieinander.
+* Lauf 70, Rustikalruten, `-rushLift -chainMovie -followTurn`. Auch mit versetztem Aufnahmebeginn kamen 18 von 18 Bibern an. Keine auffälligen Bolzenpositionen, leere Umkehrfahrten und keine erkannten Sprünge.
+* Lauf 71, `-settlementName PaternosterTest23056 -saveName Phase2 -crossLift`. Der bestehende 0.3.0-Testspielstand mit gegenüberliegenden Zu- und Ausgängen wurde mit vier Rädern und zwei Ketten geladen. Neun Routen bestanden.
+* `python -B verify.py run66.log run67.log run69.log run70.log run71.log` bestätigte 91 Routenprüfungen der Entwicklungsstände. `Check-Landing.ps1` prüfte beide Bolzen und die beidseitigen Schwellen. `Check-Circuit.ps1` prüfte 309.000 Kabinenpositionen und 74.160 Fahrpläne. Für vier Anlagen und 300 gleichmäßig aufgeteilte Fahrgäste ergaben sich rechnerisch bis zu 9,338 s bei 3,4-facher Zeit. Das ist kein Kolonietest. Das reguläre ZIP war bei zwei Builds identisch (SHA-256 `F8603A722230C2F1450D520F24951BCAA98E7358AB0CDB3AB6F5308B991EC2FC`). Die installierte DLL wurde mit dem regulären Build verglichen.
+* Für die lokale Vorschau erzeugt `-chainMovie` eine MJPEG-Datei mit 180 Spielbildern bei 30 Bildern pro Sekunde. Mit `-lowerTurn` schwenkt die Kamera um die untere Umlenkung. `-followTurn` beginnt die Aufnahme drei Sekunden später mit fester Kamera. Diese Optionen sind nur im Testbuild aktiv.
+
 ## 0.3.0 · Beidseitige Zugänge · 01.01.2027
 
 * Lauf 61, Rustikalruten, PaternosterTest23056, `-crossLift -liftSpeed300`. Unterer Zugang auf +Y und oberer Zugang ausschließlich auf −Y. Mit einem oberen Pfad keine Verbindung. Nach dem zweiten Pfad neun erfolgreiche Routenprüfungen. Zwei Biber lieferten Bretter und fuhren leer zurück. Baustelle fertig, gespeichert als Phase2. Die Fahrt wurde vor dem Umbau des sichtbaren Kabinenmodells geprüft.

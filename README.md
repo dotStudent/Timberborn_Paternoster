@@ -2,7 +2,7 @@
 
 Ein Aufzug für **Rustikalruten und Eisenzähne** auf **2 × 1 Feldern**. In einem Schacht geht es nach oben, im anderen nach unten. **Beide Längsseiten sind offen.** Jede Kabine nimmt bis zu vier Biber mit, auch wenn sie Waren tragen. Der Aufzug braucht weder Energie noch Personal.
 
-**[Paternoster.zip herunterladen · Version 0.3.0](https://github.com/dotStudent/Timberborn_Paternoster/releases/download/v0.3.0/Paternoster.zip)** · [Zur Release-Seite](https://github.com/dotStudent/Timberborn_Paternoster/releases/tag/v0.3.0)
+**[Paternoster.zip herunterladen · Version 0.3.2](https://github.com/dotStudent/Timberborn_Paternoster/releases/download/v0.3.2/Paternoster.zip)** · [Zur Release-Seite](https://github.com/dotStudent/Timberborn_Paternoster/releases/tag/v0.3.2)
 
 > [!IMPORTANT]
 > Dies ist eine Testversion für **Timberborn 1.1.2.9 unter Windows**. Probiere sie in einer neuen Testsiedlung oder mit einer Kopie deines Spielstands aus. Der Mod enthält eine C#-DLL. Lade ihn nur aus einer Quelle, der du vertraust.
@@ -30,10 +30,12 @@ Timberborn
 
 ## Den ersten Aufzug bauen
 
-| Bauteil | Größe | Baukosten | Forschung |
-|---|---|---|---|
-| Paternoster – Grundmodul | 2 × 1 × 4 | 8 Rohholz, 12 Bretter | 0 |
-| Paternoster – Verlängerung +1 | 2 × 1 × 1 | 4 Rohholz, 6 Bretter | 0 |
+| Bauteil | Größe | Rohholz | Bretter | Metallblöcke | Wissenschaftspunkte |
+|---|---|---:|---:|---:|---:|
+| Paternoster – Grundmodul | 2 × 1 × 4 | 8 | 12 | 6 | 0 |
+| Paternoster – Verlängerung +1 | 2 × 1 × 1 | 4 | 6 | 2 | 0 |
+
+Ein Grundmodul mit zwei Verlängerungen kostet insgesamt **16 Rohholz, 24 Bretter und 10 Metallblöcke**. Beide Bauteile sind von Anfang an sichtbar. Du kannst sie ohne zusätzliche Forschung bauen, sobald die Materialien im Bezirk verfügbar sind.
 
 **Jeder Zugang braucht zwei fertige Pfade nebeneinander**, je einen direkt vor jedem Schacht. Die zwei Pfadfelder kommen zur Grundfläche des Aufzugs hinzu.
 
@@ -42,9 +44,10 @@ Auf jeder Etage kannst du eine oder beide Längsseiten anschließen. Für beide 
 Auf Stegen erkennst du am Geländer, ob der Halt nutzbar ist. Sobald mindestens zwei Etagen vollständig angeschlossen sind, öffnet sich das Geländer vor beiden Schächten. Entfernst du einen der beiden Pfade, schließt es sich am verbleibenden Pfad wieder.
 
 <p align="center">
-  <a href="Paternoster-Zugaenge.png"><img src="Paternoster-Zugaenge.png" width="420" alt="Beidseitig angeschlossener Paternoster mit zwei Öffnungen im Steggeländer"></a>
+  <a href="Paternoster-Oben.png"><img src="Paternoster-Oben.png" width="340" alt="Obere Umlenkung mit zwei Ketten und geöffnetem Steggeländer"></a>
+  <a href="Paternoster-Unten.png"><img src="Paternoster-Unten.png" width="340" alt="Untere Umlenkung mit zwei versetzten Rädern und leerer Kabine beim Schachtwechsel"></a>
   <br>
-  <em>Beidseitiger Halt in Version 0.3.0. Das Geländer ist vor beiden Schächten offen.</em>
+  <em>Obere und untere Umlenkung. Die Biber steigen aus, bevor die leeren Kabinen die Seite wechseln.</em>
 </p>
 
 ### Auf ebenem Boden ohne Grube
@@ -92,11 +95,12 @@ Die Kabinen fahren durchgehend. Pro Einstieg zählt die Ankunftsreihenfolge. Bei
 | Biber fahren an einer Etage vorbei. | Sind beide Pfade direkt vor der offenen Seite fertig und auf einer Halteebene? Ein einzelner Pfad reicht nicht. |
 | Niemand benutzt die Anlage. | Prüfe mindestens zwei vollständige Halte, die Verbindung zum Bezirkszentrum und ein erreichbares Ziel. Andere Wege können günstiger sein. |
 | Die Verlängerung lässt sich nicht platzieren. | Prüfe, ob beide Felder genau über demselben Aufzug liegen und die Ausrichtung übereinstimmt. |
-| Die Verlängerung wird nicht fertig. | Ist das Modul direkt darunter fertig? Können Bauarbeiter vor den Aufzug gelangen? Sind Rohholz und Bretter vorhanden? |
+| Die Verlängerung wird nicht fertig. | Ist das Modul direkt darunter fertig? Erreichen Bauarbeiter eine Längsseite? Sind Rohholz, Bretter und ab 0.3.2 auch Metallblöcke vorhanden? |
 
 ## Spielstände und Updates
 
 - Sichere deinen Spielstand vor einem Update. Beende Timberborn und ersetze den bisherigen Mod-Ordner durch den gleichnamigen Ordner aus der neuen ZIP-Datei. Vermeide mehrere Kopien des Mods.
+- Seit 0.3.2 brauchst du für den Bau Metallblöcke. Bereits begonnene Baustellen aus älteren Versionen wurden mit dem neuen Rezept noch nicht getestet.
 - Zum Deaktivieren öffne **Mods**, deaktiviere **Paternoster (Prototype)** und starte Timberborn neu. Verwende dann einen Spielstand ohne eingebaute Paternoster. Behalte für ältere Spielstände die passende Mod-Version.
 - Das Laden mitten in einer Fahrt ist noch nicht abgesichert. Bei großem Andrang können sich Wartende auf dem Pfad optisch überdecken. Mehrere Aufzüge teilen sich keine Warteschlange. Die Wegfindung berücksichtigt ihre Auslastung bisher nicht.
 - Alte Stapel aus Version 0.2.2 behalten feste Plattformen. Für umlaufende Kabinen ist ein Grundmodul ab Version 0.2.3 erforderlich.
@@ -130,4 +134,4 @@ python -B build.py --install
 
 [Design](DESIGN.md) · [Architektur und Quellen](ARCHITECTURE.md) · [Testprotokoll](TESTS.md) · [Offene Arbeiten](TODO.md) · [Änderungen](CHANGELOG.md)
 
-`Paternoster.blueprint.json` definiert die Verlängerung. `build.py` leitet das Grundmodul daraus ab. `Paternoster.cs` verbindet die Halte und legt die Fahrspur fest. `Cabins.cs` steuert die Darstellung von Kabinen und Umlenkrädern. `assets.py` erzeugt die fünf selbst entworfenen Timbermeshes und das Testicon. Materialnamen verweisen auf im Spiel vorhandene Materialien. Fraktionslisten, Übersetzungen und Manifest werden beim Build zusammengeführt. Generierte Binärdateien und lokale Protokolle sind von Git ausgeschlossen.
+`Paternoster.blueprint.json` definiert die Verlängerung. `build.py` leitet das Grundmodul daraus ab. `Paternoster.cs` verbindet die Halte und legt die Fahrspur fest. `Cabins.cs` steuert Kabinen, Ketten und Umlenkräder. `assets.py` erzeugt die sieben selbst entworfenen Timbermeshes und das Testicon. Materialnamen verweisen auf im Spiel vorhandene Materialien. Fraktionslisten, Übersetzungen und Manifest werden beim Build zusammengeführt. Generierte Binärdateien und lokale Protokolle sind von Git ausgeschlossen.
