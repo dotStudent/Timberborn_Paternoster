@@ -28,20 +28,27 @@ def frame(finished, levels=1):
     def structure(box):
         height = levels if finished else .25
         for x in (.035, 1.965):
-            for z in (.055, .93):
-                box((x, height/2, z), (.065, height, .10))
-        for z in (.055, .968):
+            for z in (.055, .945):
+                box((x, height/2, z), (.065, height, .085))
+            if finished:
+                box((x, height/2, .5), (.044, height, .055), 1)
+                for level in range(levels):
+                    box((x, level+.50, .5), (.058, .06, .89))
+        for z in (.032, .968):
             box((1, height-.04, z), (1.98, .075, .06))
         for x in (.5, 1.5):
             if not finished:
                 box((x, .055, .5), (.82,.09,.78), 1)
                 continue
-            # Narrow threshold at the road. Leave both shafts open.
+            # Two matching thresholds with direction marks on the fascia.
             for level in range(1,levels+1):
-                box((x, level-.035, .96), (.88,.07,.08), 1)
-            box((x, height/2, .06), (.04,height,.04), 1)
-            for offset in (-.34, .34):
-                box((x+offset, height/2, .115), (.035,height,.035))
+                direction = 1 if x < 1 else -1
+                for face in (-1, 1):
+                    box((x, level-.035, .5+face*.46), (.88,.07,.08), 1)
+                    box((x, level-.10, .5+face*.455), (.28,.18,.060))
+                    for side in (-1, 1):
+                        box((x+side*.048, level-.10, .5+face*.492),
+                            (.14,.036,.014), 1, -side*direction*tau/9)
         if levels>1:
             box((1,.075,.5),(1.92,.13,.80))
     return timbermesh('Paternoster',structure)
@@ -49,19 +56,17 @@ def frame(finished, levels=1):
 
 def cabin():
     def platform(box):
-        # Local origin is the passenger's foot position. Open front at +Z.
-        for i in range(5):
-            box((0,-.035,-.224+i*.144),(.84,.07,.141),1)
+        # Local origin at the deck centre, both long sides open.
+        for i in range(6):
+            box((0,-.035,-.35+i*.14),(.84,.07,.138),1)
         for x in (-.31,.31):
-            box((x,-.089,.065),(.085,.04,.68))
+            box((x,-.089,0),(.085,.04,.78))
         for side in (-1,1):
             x = side*.383
-            for z in (-.263,.08):
+            for z in (-.31,.31):
                 box((x,.145,z),(.054,.31,.05))
-            box((x,.285,-.092),(.064,.055,.42),1)
-        for y in (.12,.28):
-            box((0,y,-.263),(.80,.065,.046))
-        box((0,.10,-.342),(.12,.27,.12),1)
+            box((x,.285,0),(.064,.055,.68),1)
+            box((side*.43,-.025,0),(.061,.115,.10))
     return timbermesh('Cabin',platform)
 
 

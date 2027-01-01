@@ -40,6 +40,8 @@ def check_release():
         assert cell['Stackable']==('BlockObject' if i>=6 else 'None')
         assert cell['Occupations']==block['Blocks'][i%2]['Occupations']
     assert main['BlockObjectNavMeshSettingsSpec']==mesh
+    assert bp['PaternosterEntranceSpec']==main['PaternosterEntranceSpec']=={}
+    assert bp['PaternosterExtensionSpec']=={} and 'PaternosterExtensionSpec' not in main
     assert main['Children']['#Finished']['CollidersSpec']['BoxColliders'][0]['Size']['Y']==4
     keys = {b['LabeledEntitySpec'][key] for b in (bp,main)
             for key in ('DisplayNameLocKey','DescriptionLocKey')}
@@ -70,6 +72,39 @@ def check_run(path):
     assert 'Exception:' not in log and '[Lift] routes passed' in log
     assert '[Lift] no shaft destinations' in log
     assert log.count('road=True path=True')>=9
+    rails = re.findall(r'\[Lift\] rail h=(\d+) lanes=(\d+) open=(True|False)',log)
+    if '[Lift] build queued=' in log:
+        assert '[Lift] build passed' in log
+        assert rails == [(str(h),'2','True') for h in range(4)]
+        pit = 'entryStairs=0' in log
+        assert f'build queued={9 if pit else 12} entryStairs={0 if pit else 1}' in log
+        parts = re.findall(r'\[Lift\] built (\S+)',log)
+        assert [p for p in parts if p.startswith('Paternoster')] == [
+            'PaternosterStart','Paternoster1','Paternoster1']
+        assert sum(p.startswith('Platform.') for p in parts)==(6 if pit else 8)
+        assert sum(p.startswith('Stairs.') for p in parts)==(0 if pit else 1)
+        print('PASS', path, len(parts), 'constructed sites, 4 stops, 9 routes')
+        return
+    both='[Lift] both sides passed' in log
+    if rails or (re.search(r'Paternoster \(Prototype\) \(v0\.(2\.(9|10)|3\.0)\)',log) and '[Lift] reload' not in log):
+        expected = [('0','2','True'), ('3','2','True')]
+        if '[Lift] reload' not in log:
+            staged = '[Lift] extended' in log
+            expected[:0] = [('3','1','False'), ('0','2',str(staged))]
+            if staged:
+                expected[:0] = [('0','2','False'), ('1','2','False'), ('0','2','True'),
+                                ('1','2','True'), ('2','2','False')]
+                if both:
+                    expected += [('2','2','True'), ('3','2','True')]
+                    assert log.count('road=True path=True')>=48
+                expected += [('1','1','False'), ('2','2','True')]
+                if both:
+                    expected += [('2','1','False')]
+                expected += [('1','2','True')]
+                if both:
+                    expected += [('2','2','True')]
+        assert rails == expected, rails
+        print('PASS', path, len(rails), 'railing checks')
     if '[Lift] reload' not in log:
         assert '[Lift] stop checks passed' in log and '[Lift] isolated ' in log
         rush='[Lift] rush round=' in log
@@ -93,6 +128,8 @@ def check_run(path):
                 assert totals['sent']==9*rounds, result
                 if staged:
                     assert totals['mixed']>0, result
+                if both:
+                    assert totals['bothSides']>0, result
             assert '[Lift] cabins ' in log, result
             print('PASS',result)
         else:

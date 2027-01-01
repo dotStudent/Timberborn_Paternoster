@@ -27,6 +27,8 @@ def compile_code(probe):
     namespaces = 'BaseComponentSystem BlockSystem Common Navigation Coordinates SingletonSystem BlueprintSystem EntitySystem TemplateSystem Localization'
     namespaces += ' Characters CharacterModelSystem AssetSystem Timbermesh TimbermeshDTO LevelVisibilitySystem'
     namespaces += ' WalkingSystem CharacterMovementSystem TickSystem WorldPersistence'
+    namespaces += ' TemplateInstantiation PathSystem BlockObjectModelSystem'
+    namespaces += ' BuildingsNavigation BlockObjectAccesses MapStateSystem'
     if probe:
         refs.append(managed/'UnityEngine.ImageConversionModule.dll')
         namespaces += ' BehaviorSystem EnterableSystem'
@@ -41,6 +43,7 @@ def compile_code(probe):
 def main_blueprint(source, height):
     """Reserve bottom and top turn space once for a complete shaft."""
     spec = json.loads(source)
+    del spec['PaternosterExtensionSpec']
     spec['TemplateSpec']['TemplateName'] = 'PaternosterStart'
     spec['PlaceableBlockObjectSpec']['ToolOrder'] = 34
     spec['BuildingSpec']['BuildingCost'] = [{'Id':'Log','Amount':8}, {'Id':'Plank','Amount':12}]

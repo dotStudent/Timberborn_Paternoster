@@ -1,4 +1,29 @@
-# Testprotokoll · 25.12.2026
+# Testprotokoll
+
+## 0.3.0 · Beidseitige Zugänge · 01.01.2027
+
+* Lauf 61, Rustikalruten, PaternosterTest23056, `-crossLift -liftSpeed300`. Unterer Zugang auf +Y und oberer Zugang ausschließlich auf −Y. Mit einem oberen Pfad keine Verbindung. Nach dem zweiten Pfad neun erfolgreiche Routenprüfungen. Zwei Biber lieferten Bretter und fuhren leer zurück. Baustelle fertig, gespeichert als Phase2. Die Fahrt wurde vor dem Umbau des sichtbaren Kabinenmodells geprüft.
+* Lauf 62, Eisenzähne, PaternosterTest31028, `-bothLift -stagedLift -rushLift -liftSpeed300 -railView`, neues Modell. 48 erfolgreiche Routenprüfungen, davon 32 Kombinationen von Zu- und Ausgängen auf den beiden oberen Etagen. Je vier Feldpaare auf beiden Etagen ohne direkte horizontale Verbindung. Entfernung und Wiederaufbau eines hinteren Wegfelds ließen das vordere Paar aktiv. Beide Seiten teilten sich dieselben Kabinen. Alle 27 Fahrgäste erreichten ihr Ziel, höchstens vier pro Kabine. Keine Sprünge, Doppelbelegungen oder Reihenfolgefehler. Wartende standen zeitweise dicht beieinander. Die Prüfung schließt eine direkte Querung aus. Ein regulärer Umweg mit zwei Etagenwechseln bleibt möglich.
+* Lauf 63, Rustikalruten, PaternosterTest34308, `-buildLift -rearBuild`. Die um 180° gedrehte Anlage hatte nur auf der lokalen −Y-Seite Stege und einen Zugang. Die Biber bauten die Eingangstreppe, das Grundmodul, zwei Verlängerungen und acht Stege. Vier Halte und neun Routenprüfungen erfolgreich.
+* Lauf 64, `-settlementName PaternosterTest23056 -saveName Phase2 -crossLift -railView`. Neun Routenprüfungen nach dem Laden. Sichtprüfung der gegenüberliegenden Ausstiegsseite mit offenen Geländern.
+* Lauf 65, `-settlementName PaternosterTest33212 -saveName Phase2`. Die einseitige Anlage aus 0.2.9 blieb benutzbar. Neun Routenprüfungen erfolgreich.
+* `python -B verify.py run61.log run62.log run63.log run64.log run65.log` bestätigte 84 Routenprüfungen. `Check-Circuit.ps1` sowie die beidseitige Modellprüfung `Check-Landing.ps1` bestanden. Zwei reguläre Builds ergaben dieselbe ZIP-Prüfsumme (SHA-256 `2E979ED82EA246D91614EE9DC2F64298E0D71D36C1D39056C67719636188EC8E`). Die lokal installierte DLL stimmt mit dem normalen Build ohne Teststeuerung überein.
+
+## 0.2.10 · Bau aus eigener Kraft · 01.01.2027
+
+* Für den Bautest zusätzlich `-buildLift` verwenden. Der Treiber bereitet den Bauplatz vor, gibt dem Bezirkszentrum je 90 Rohholz und Bretter, legt Baustellen an und setzt normale Pfade auf die fertigen Plattformen. Die Biber besorgen Lieferung und Bau. Keine Fertigstellung über `FinishNow`. Dieser Modus beendet das Spiel nach der Routenprüfung ohne eigenen Phase2-Speicherauftrag.
+* Lauf 57 wurde abgebrochen. Der Test suchte Stege über `GetBottomObjectAt`. Plattformen belegen nur `Top, Corners`. Dadurch fehlten die für den Weiterbau nötigen Pfade. Der korrigierte Test beobachtet die vorgemerkten Plattformen direkt.
+* Lauf 58, Eisenzähne, PaternosterTest34656, `-buildLift -stagedLift`. In der vorbereiteten Grube wurde keine Treppe gebaut. Die Biber errichteten das Grundmodul und beide Verlängerungen bereits vor der Fertigstellung des ersten Stegpaares. Alle sechs Stege wurden ebenfalls fertig. Vier vollständige Halte, neun erfolgreiche Routenprüfungen einschließlich des Bezirkswegs.
+* Lauf 59, Rustikalruten, PaternosterTest8976, `-buildLift`. Zwölf Baustellen auf ebenem Boden. Eine Eingangstreppe auf +1, Grundmodul, zwei Verlängerungen und acht Plattformen. Die erste Verlängerung hatte anfangs keinen Zugang. Nach Bau der ersten Plattform wurde sie erreichbar. Vier vollständige Halte und neun erfolgreiche Routenprüfungen.
+* Lauf 60, gespeicherte Testsiedlung PaternosterTest33212 aus 0.2.9. Bestehende Anlage, Geländer und neun Routen nach dem Laden geprüft. Eine noch unfertige Verlängerung aus einem älteren Spielstand wurde nicht getestet.
+* `python -B verify.py run58.log run59.log run60.log`, `Check-Circuit.ps1` und `Check-Landing.ps1` bestanden. Das reguläre Paket war bei zwei Builds identisch (SHA-256 `FB336D481E898D1FAB570FE2B1559C0AB99252328A7EA36C20A9896701179FFC`). Installierte DLL mit dem regulären Build verglichen.
+
+## 0.2.9 · Geländer auf Stegen · 01.01.2027
+
+* Lauf 54, Eisenzähne, PaternosterTest33212, `-stagedLift -railView`. Die Baustelle und die obere Umkehr blieben geschlossen. Nach Fertigstellung öffneten sich beide Halte. Nach der Erweiterung blieb der obere Zugang mit nur einem Pfad geschlossen. Entfernen und Wiederaufbau eines Pfads am Zwischenhalt schlossen und öffneten den Anschluss. Der benachbarte Halt blieb verbunden.
+* Lauf 55, Rustikalruten, PaternosterTest3248, `-railView -liftSpeed300`. Erst der zweite Pfad oben öffnete die Anschlüsse oben und unten. In beiden neuen Testsiedlungen brachten Biber Bretter zur Baustelle und stellten das Gebäude fertig.
+* Lauf 56, `-settlementName PaternosterTest33212 -saveName Phase2 -railView`. Beim Laden des Spielstands aus Lauf 54 öffneten sich beide Halte an den Enden der Strecke. Sichtprüfung der Aufnahmen aus Bild 335 in allen drei Läufen und Bild 215 aus Lauf 54. Kein Ladetest mit älteren Modversionen in dieser Serie.
+* `python -B verify.py run54.log run55.log run56.log` bestätigte 18 Geländerprüfungen und 34 Routenprüfungen. Auch `Check-Circuit.ps1` und `Check-Landing.ps1` bestanden. Zwei reguläre Builds ergaben dieselbe SHA-256-Prüfsumme für das ZIP-Archiv `5EF739E8CA9661AE6E7AB332E51ADA298EF5C7C16BBD6A26EA9AC5303BCA81CD`. Die installierte DLL stimmt mit dem regulären Build ohne Teststeuerung überein.
 
 ## 0.2.8 · Vier Plätze und Zwischenhalte
 

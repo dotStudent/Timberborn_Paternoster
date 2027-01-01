@@ -1,8 +1,8 @@
 # Paternoster für Timberborn
 
-Ein Aufzug für **Rustikalruten und Eisenzähne** auf nur **2 × 1 Feldern**. Eine Seite fährt nach oben, die andere nach unten. Die offenen Kabinen nehmen jeweils vier Biber mit, auch wenn sie Waren tragen. Der Aufzug braucht weder Energie noch Personal.
+Ein Aufzug für **Rustikalruten und Eisenzähne** auf **2 × 1 Feldern**. In einem Schacht geht es nach oben, im anderen nach unten. **Beide Längsseiten sind offen.** Jede Kabine nimmt bis zu vier Biber mit, auch wenn sie Waren tragen. Der Aufzug braucht weder Energie noch Personal.
 
-**[Paternoster.zip herunterladen · Version 0.2.8](https://github.com/dotStudent/Timberborn_Paternoster/releases/download/v0.2.8/Paternoster.zip)** · [Zur Release-Seite](https://github.com/dotStudent/Timberborn_Paternoster/releases/tag/v0.2.8)
+**[Paternoster.zip herunterladen · Version 0.3.0](https://github.com/dotStudent/Timberborn_Paternoster/releases/download/v0.3.0/Paternoster.zip)** · [Zur Release-Seite](https://github.com/dotStudent/Timberborn_Paternoster/releases/tag/v0.3.0)
 
 > [!IMPORTANT]
 > Dies ist eine Testversion für **Timberborn 1.1.2.9 unter Windows**. Probiere sie in einer neuen Testsiedlung oder mit einer Kopie deines Spielstands aus. Der Mod enthält eine C#-DLL. Lade ihn nur aus einer Quelle, der du vertraust.
@@ -35,17 +35,21 @@ Timberborn
 | Paternoster – Grundmodul | 2 × 1 × 4 | 8 Rohholz, 12 Bretter | 0 |
 | Paternoster – Verlängerung +1 | 2 × 1 × 1 | 4 Rohholz, 6 Bretter | 0 |
 
-**Jeder Halt braucht zwei fertige Pfade nebeneinander**, je einen direkt vor jedem Schacht. Beide Zugänge liegen auf derselben Seite. Die zwei Felder vor der Anlage kommen zur Grundfläche des Aufzugs hinzu.
+**Jeder Zugang braucht zwei fertige Pfade nebeneinander**, je einen direkt vor jedem Schacht. Die zwei Pfadfelder kommen zur Grundfläche des Aufzugs hinzu.
+
+Auf jeder Etage kannst du eine oder beide Längsseiten anschließen. Für beide Seiten brauchst du vier Pfadfelder. Ein einzelner Pfad auf jeder Seite reicht nicht. Die Biber können unten auf der Dorfseite einsteigen und oben auf der Gebäudeseite aussteigen. **Jede Fahrt wechselt die Etage.** Beide Seiten teilen sich die vier Plätze einer Kabine.
+
+Auf Stegen erkennst du am Geländer, ob der Halt nutzbar ist. Sobald mindestens zwei Etagen vollständig angeschlossen sind, öffnet sich das Geländer vor beiden Schächten. Entfernst du einen der beiden Pfade, schließt es sich am verbleibenden Pfad wieder.
 
 <p align="center">
-  <a href="Paternoster-Baubeispiel.png"><img src="Paternoster-Baubeispiel.png" width="420" alt="Paternoster an einem mehrstöckigen Gebäude mit Pfaden vor beiden Schächten und der oberen Umlenkrolle über dem höchsten Halt"></a>
+  <a href="Paternoster-Zugaenge.png"><img src="Paternoster-Zugaenge.png" width="420" alt="Beidseitig angeschlossener Paternoster mit zwei Öffnungen im Steggeländer"></a>
   <br>
-  <em>Die Pfade führen auf jeder Etage vor beide Schächte. Über dem obersten Halt wechseln die leeren Kabinen die Seite.</em>
+  <em>Beidseitiger Halt in Version 0.3.0. Das Geländer ist vor beiden Schächten offen.</em>
 </p>
 
 ### Auf ebenem Boden ohne Grube
 
-1. Setze das **Grundmodul** auf ebenes Gelände. Drehe die offene Seite zu den geplanten Pfaden.
+1. Setze das **Grundmodul** auf ebenes Gelände. Richte eine der beiden langen Seiten zu den geplanten Pfaden aus. Die Pfeile markieren die Fahrtrichtung der Schächte.
 2. Baue direkt davor zwei Plattformen mit einer Höhe von einem Block. Lege oben auf beide je einen Pfad. Schließe diesen unteren Halt über eine Treppe an dein Wegenetz an.
 3. Baue auf den beiden Pfadfeldern die nächste Plattformebene. Lege auch dort zwei Pfade und verbinde sie mit dem oberen Stockwerk.
 4. Lass alles fertigbauen. Für einen ersten Test kannst du oben eine Baustelle anlegen, die nur über den Aufzug erreichbar ist. Die Biber wählen den Weg selbst.
@@ -67,7 +71,17 @@ Alle Höhen beziehen sich auf das Gelände vor dem Aufzug.
 
 Setze die **Verlängerung +1** bündig und in derselben Ausrichtung auf den Aufzug. Die obere Umkehr wandert um einen Block nach oben. Auf der frei gewordenen Ebene kannst du mit zwei Pfaden einen weiteren Halt einrichten. Für drei Obergeschosse mit Einstieg auf Geländehöhe brauchst du ein versenktes Grundmodul und zwei Verlängerungen.
 
+**Die Verlängerungen lassen sich ohne Hilfstreppe bis zur Spitze bauen.** Lass den unteren Halt für die Bauarbeiter zugänglich. Sie können von beiden Längsseiten aus arbeiten. Du kannst mehrere Verlängerungen auf einmal planen. Die Biber bauen sie von unten nach oben.
+
+Für die Stege gilt weiter die normale Baureichweite. Baue jeweils die zwei Plattformen vor den Schächten und lege darauf gleich beide Pfade. Sobald die Etage erreichbar ist, können die Biber von dort aus weiterbauen. Auf ebenem Boden brauchst du weiterhin einen Zugang zum ersten Halt auf +1, etwa eine einzelne Treppe. Mit versenktem Grundmodul entfällt auch diese.
+
 Die Kabinen fahren durchgehend. Pro Einstieg zählt die Ankunftsreihenfolge. Bei drei durchfahrenden Bibern kann am Zwischenhalt nur einer zusteigen. Wer keinen Platz für die ganze Strecke bekommt, wartet auf eine spätere Kabine. Oben und unten wechseln die Kabinen leer die Seite.
+
+<p align="center">
+  <a href="Paternoster-Baubeispiel.png"><img src="Paternoster-Baubeispiel.png" width="420" alt="Paternoster an einem mehrstöckigen Gebäude mit der oberen Umlenkrolle über dem höchsten Halt"></a>
+  <br>
+  <em>Baubeispiel aus Version 0.2.8. Über dem obersten Halt wechseln die leeren Kabinen die Seite.</em>
+</p>
 
 ## Wenn etwas nicht funktioniert
 
@@ -78,6 +92,7 @@ Die Kabinen fahren durchgehend. Pro Einstieg zählt die Ankunftsreihenfolge. Bei
 | Biber fahren an einer Etage vorbei. | Sind beide Pfade direkt vor der offenen Seite fertig und auf einer Halteebene? Ein einzelner Pfad reicht nicht. |
 | Niemand benutzt die Anlage. | Prüfe mindestens zwei vollständige Halte, die Verbindung zum Bezirkszentrum und ein erreichbares Ziel. Andere Wege können günstiger sein. |
 | Die Verlängerung lässt sich nicht platzieren. | Prüfe, ob beide Felder genau über demselben Aufzug liegen und die Ausrichtung übereinstimmt. |
+| Die Verlängerung wird nicht fertig. | Ist das Modul direkt darunter fertig? Können Bauarbeiter vor den Aufzug gelangen? Sind Rohholz und Bretter vorhanden? |
 
 ## Spielstände und Updates
 

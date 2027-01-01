@@ -11,6 +11,18 @@ Steam für Windows, App 1062090, Build 27054605. `Timberborn_Data/StreamingAsset
 * [C# ohne Unity-Editor](https://github.com/mechanistry/timberborn-modding/wiki/Coding-basics), [Bindito und Komponenten](https://github.com/mechanistry/timberborn-modding/wiki/Timberborn-architecture), [Mod-Manager](https://github.com/mechanistry/timberborn-modding/wiki/Mod-management).
 * Lokal untersucht wurden `StreamingAssets/Modding/Blueprints.zip`, das mitgelieferte ModTemplates-Beispiel und `Timberborn_Data/Managed`. Keine Spiel-DLL, Spielgeometrie oder Textur wird ausgeliefert.
 
+## Bauzugang für Verlängerungen
+
+Timberborn 1.1.2.9 berechnet in `ConstructionSiteAccessible` die niedrigste Arbeitsebene aus `CoordinatesAtBaseZ.z - 1`. Bei der Verlängerung liegt der höchste bisherige Halt wegen der oberen Umkehr zwei Ebenen unter der Baustelle. `PaternosterExtensionSpec` bindet nur für die Verlängerung einen eigenen `IConstructionSiteAccessProvider` ein. Auch das Spiel verwendet diese Schnittstelle in `WonderAccessProvider`.
+
+`LiftConstructionAccess` verfolgt beide Schachtfelder bis zum Grundmodul. Nur eine lückenlose Folge fertiger, gleich ausgerichteter Teile ermöglicht tiefere Bauzugänge. Der `BlockObjectAccessGenerator` prüft begehbare Standorte ab dem ersten Halt. Unterhalb des normalen Bereichs akzeptiert die Mod die beiden Felder an jeder Längsseite. Ein zusätzlicher `INavMeshListener` überwacht die tieferen Felder während der Bauzeit. Das Spiel verwaltet Materiallieferung, Bauzeit und Tragfähigkeit. Diese Bauzugänge erlauben keine Fahrten auf unfertigen Teilen.
+
+## Geländer auf Stegen
+
+Die Blueprints beider Bauteile tragen `PaternosterEntranceSpec`. Ein `TemplateModule` ergänzt dort `LiftPathEntrance` als `IPathConnectionEnforcer`. Damit erkennt Timberborns `IConnectionService` für das dynamische Pfadmodell die Kante vom Pfad zum Schacht. Derselbe Mechanismus kommt im Spiel bei Toren zum Einsatz.
+
+`LiftNetwork.Refresh` erfasst die beiden Pfadfelder eines Halts erst beim Verbinden mit einem weiteren vollständigen Halt. Jede Öffnung gilt nur für das Paar aus Pfad und benachbarter Schachtzelle in der gedrehten Bauausrichtung. Ändert sich eine Öffnung, aktualisiert `LateUpdateSingleton` das Modell des noch vorhandenen Pfads über `BlockObjectModelController.UpdateModel()`. So reagieren auch entfernte Etagen auf das erste oder letzte erreichbare Ziel. Die Öffnungen werden beim Laden neu aufgebaut. Es entstehen keine zusätzlichen Navigationskanten oder Ziele in den Schächten.
+
 ## Bauhöhe und Halte
 
 `build.py` erzeugt aus der Vorlage für die Verlängerung das Grundmodul `PaternosterStart`. Die acht Zellen belegen vier Schichten. Nur das unterste Paar benötigt Boden oder eine tragende Fläche. Das oberste Paar trägt weitere Gebäude. `LiftPlacement` prüft als `IBlockObjectValidator` in der Vorschau mit `IBlockService.GetBottomObjectAt` die beiden Zellen darunter. Eine Verlängerung muss vollständig auf demselben, gleich ausgerichteten Aufzug stehen. Ein neues Grundmodul darf keinen vorhandenen Schacht überbauen.
@@ -23,10 +35,16 @@ Die bisherige Vorlagen-ID `Paternoster1` bleibt erhalten. Zusammenhängende Stap
 
 1. Der Build ergänzt je eine TemplateCollection mit `Blueprints#append`. Beide Fraktionen verwenden dieselben zwei Vorlagen. Es gibt keinen Arbeitsplatzeingang. Die statischen `EdgeGroups` sind leer. Es gibt weder `PathSpec` noch automatisch erzeugte Fußböden auf den Schächten.
 2. Der gewöhnliche Weg, die gerade Treppe und die Wendeltreppe bieten nach außen halbe Kanten an. `NavMeshSource.UpdateConnectionBetweenNodes` verlangt zwei Angebote mit identischer Gruppen-ID. `RoadNavMeshGraph.ConnectNodes` trägt beide Richtungen ein. Eine halbe Kante allein ergibt keine Einbahnstraße. Die Treppen belegen für den oberen Anschluss eine zweite Ebene.
-3. `LiftNetwork` registriert sich beim `EventBus`. Über `EnteredFinishedStateEvent` und `ExitedFinishedStateEvent` erfasst er fertige Segmente und Änderungen an normalen Wegen. Die Zuordnung erfolgt nach der transformierten Position des ersten vorderen Wegfelds und der Richtung in den Schacht. Sortierte Ebenen werden bei einer Lücke getrennt. Fertige Wege prüft `IBlockService.GetPathObjectAt` an beiden Frontfeldern. Bei einem Abbau wird das entfernte Objekt sofort ignoriert. Unvollständige Halte werden innerhalb eines zusammenhängenden Stapels übersprungen.
+3. `LiftNetwork` verarbeitet `EnteredFinishedStateEvent` und `ExitedFinishedStateEvent`. Der Schlüssel der Anlage bleibt die gedrehte Position des ersten Wegfelds auf der lokalen +Y-Seite und die Richtung in den Schacht. Auf jeder Etage prüft `IBlockService.GetPathObjectAt` beide Pfadpaare unabhängig voneinander. Bei einem Abbau wird das entfernte Objekt sofort ignoriert. Eine Etage ohne vollständiges Paar wird übersprungen. Eine Lücke im Schacht trennt die Anlage.
 4. Über `INavMeshService.AddEdge` und `RemoveEdge` ändert die Mod nur die betroffenen Verbindungen zwischen jeweils zwei aufeinanderfolgenden vollständigen Halten. Die Suchkante verbindet das untere Wegfeld der Aufwärtsseite mit dem oberen der Abwärtsseite und umgekehrt. Eine rein vertikale Kante zwischen den Straßen würde durch die Decke der normalen Plattform gesperrt. Die Schachtpositionen selbst fehlen im Weggraphen. Ein Biber kann daher keine der Plattformen als reguläres Ziel wählen.
 5. Bindito registriert im Game-Kontext einen `IPathTransformer`. Auf der tatsächlichen Fahrt bleibt der Biber auf derselben Schachtseite. Er geht vom Weg in den Schacht, fährt senkrecht und tritt geradeaus auf den Weg davor. Eine seitliche Korrektur des Ziels erfolgt dort. Bei mehreren aufeinanderfolgenden Fahrten im selben Schacht entfällt der Zwischenausstieg. Bei Wegen mit nur zwei Knoten setzt `FlowFieldPathBuilder.AppendStartPoint` die Standardgruppe. Hier erkennt der Transformer die Fahrt am aktiven Paar der beiden Wegkoordinaten.
 6. Es gibt keine zusätzlichen gespeicherten Zustände, keine Harmony-Patches und keinen eigenen Tick für Biber. Das Spiel erzeugt beim Laden die Fertigstellungsereignisse erneut. Die Teststeuerung ist nur im separaten Probe-Build enthalten.
+
+## Beidseitige Halte ab 0.3.0
+
+Zwischen aufeinanderfolgenden nutzbaren Höhen werden alle Kombinationen der vollständigen Seitenpaare verbunden. Es gibt keine horizontale Schachtkante. Eine Fahrt in ein anderes Stockwerk und eine zweite Fahrt zurück sind weiterhin zwei gültige Etagenwechsel. Der Aufzug sperrt keine regulären Umwege im übrigen Netz.
+
+`LiftDirections` kodiert in jeder Gruppe die feste Schachtausrichtung und beide Zugangsrichtungen. Bei Talfahrt vertauschen sich die Rollen von oberem und unterem Zugang. Der Transformer fasst Fahrten im selben Schacht zusammen und behält die erste Einstiegsseite und die letzte Ausstiegsseite. `LiftBoarding` verwendet beide Richtungen getrennt für Wartepunkt, Kabinenkante und Zielweg. Die Plätze beziehen sich auf das Koordinatensystem der Kabine. Beide Seiten nutzen dieselbe Buchungsliste.
 
 ## Kabinenumlauf ab 0.2.4
 
@@ -48,7 +66,7 @@ Die bisherige Vorlagen-ID `Paternoster1` bleibt erhalten. Zusammenhängende Stap
 * Jede zusammenhängende Anlage erhält beim Aufbau ein eigenes `CabinBookings`. Alle Halte beider Spuren verwenden dasselbe Objekt. Die erste Meldung am Wartepunkt entscheidet über die Reihenfolge je Einstieg. Die Planung berücksichtigt 0,26 Spielsekunden zum Sammeln und 0,36 zum Vortreten.
 * Für eine Durchfahrt zum Zeitpunkt t am Kettenweg s bezeichnet der ganzzahlige Wert (t × Geschwindigkeit − s) / Kabinenabstand dieselbe Kabine auf allen durchfahrenen Ebenen. Die Kennung wechselt nach einem vollständigen Umlauf. Eine Reservierung umfasst einen der vier Plätze vom Einstieg einschließlich bis zum Ausstieg ausschließlich. Getrennte Strecken können denselben Platz nutzen. Die Gegenrichtung liegt auf einem eigenen Abschnitt der Kette.
 * Die Suche beginnt frühestens bei der zuletzt vergebenen Durchfahrt am selben Eingang. Sie überspringt volle Kabinen, bis ein Platz über die gesamte Strecke frei ist. Bei unveränderter Route übernimmt `Ride.Resume` die Reservierung. Ein Abbruch gibt sie frei. Beendete Fahrten entfernt die nächste Platzanfrage. Reservierungen bleiben im Arbeitsspeicher.
-* Die zwei Spalten liegen bei ±0,155 und die Reihen bei −0,095 und +0,175 relativ zur Kabinenmitte. Die nächste Gruppe tritt zur Kante vor. Weitere Gruppen teilen sich den hinteren Teil des Wegfelds.
+* Die zwei Spalten liegen bei ±0,155 und die Reihen bei ±0,135 relativ zur Kabinenmitte. Die nächste Gruppe tritt zur Kante vor. Weitere Gruppen teilen sich den hinteren Teil des Wegfelds.
 
 ## Grenzen
 

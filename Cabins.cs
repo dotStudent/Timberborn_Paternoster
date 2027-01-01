@@ -233,7 +233,7 @@ namespace Andi.Paternoster
                 {
                     if (!rig.Modern) continue;
                     for (int lane=0;lane<2;lane++)
-                    for (int step=0;step<2;step++)
+                    for (int step=0;step<3;step++)
                     {
                         var p=column.Key.Item1+step*column.Key.Item2+lane*LiftDirections.Across(column.Key.Item2);
                         var tile=new Vector2Int(p.x,p.y);
@@ -311,8 +311,9 @@ namespace Andi.Paternoster
                 for (int i=0;i<cars.Length;i++)
                     cars[i]=Spawn(system.platform,modern?Vector3.zero:new Vector3(i%2,i/2,0));
                 if (!modern) return;
-                upper=Spawn(system.wheel,new Vector3(.5f,(float)track.Top,-.42f));
-                lower=Spawn(system.wheel,new Vector3(.5f,(float)Circuit.Bottom,-.42f));
+                upper=Spawn(system.wheel,new Vector3(.5f,(float)track.Top,-.46f));
+                lower=Spawn(system.wheel,new Vector3(.5f,(float)Circuit.Bottom,-.46f));
+                upper.localScale=lower.localScale=new Vector3(1,1,.35f);
             }
 
             private Transform Spawn(GameObject source,Vector3 position)
@@ -328,17 +329,17 @@ namespace Andi.Paternoster
                 var p=Root.transform.InverseTransformPoint(world);
                 int lane=Mathf.RoundToInt(p.x);
                 // Feet on the fixed threshold are still outside the moving deck.
-                if (lane<0 || lane>1 || Mathf.Abs(p.x-lane)>.18f || p.z<-.12f || p.z>=Circuit.DeckEdge) return;
+                if (lane<0 || lane>1 || Mathf.Abs(p.x-lane)>.18f || Mathf.Abs(p.z)>=Circuit.DeckEdge) return;
                 if (p.y<-.01f || p.y>rise+.01f) { system.LoadedTurns++; return; }
                 var error=(float)System.Math.Abs(track.Error(track.At(lane,p.y),now));
                 system.PeakError=Mathf.Max(system.PeakError,error);
                 if (error>.06f && system.Unsupported<8)
                     Debug.Log("[Lift] timing error="+error+" pos="+p.ToString("F4")+" t="+now+" id="+person.GameObject.GetHashCode());
                 if (error>.06f) system.Unsupported++;
-                if (p.z<.18f && person.Model.up.y<.999f) system.Tilted++;
+                if (Mathf.Abs(p.z)<.18f && person.Model.up.y<.999f) system.Tilted++;
                 if (lane==0) system.UpSamples++; else system.DownSamples++;
-                if (p.z<.18f) riding.Add(person);
-                if (p.z>.20f && riding.Remove(person))
+                if (Mathf.Abs(p.z)<.18f) riding.Add(person);
+                if (Mathf.Abs(p.z)>.20f && riding.Remove(person))
                 {
                     if (lane==0 && p.y>rise-.25f) system.TopExits++;
                     if (lane==1 && p.y<.25f) system.BottomExits++;

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Bindito.Core;
 using Timberborn.BlockSystem;
+using Timberborn.BuildingsNavigation;
 using Timberborn.BehaviorSystem;
 using Timberborn.CharacterMovementSystem;
 using Timberborn.EnterableSystem;
@@ -19,6 +20,7 @@ using Timberborn.GameSceneLoading;
 using Timberborn.Goods;
 using Timberborn.MapRepositorySystem;
 using Timberborn.Navigation;
+using Timberborn.PathSystem;
 using Timberborn.SettlementNameSystem;
 using Timberborn.SimpleOutputBuildings;
 using Timberborn.SingletonSystem;
@@ -90,6 +92,15 @@ namespace Andi.Paternoster.Tests
         private readonly BlockValidator validator;
         private readonly BlockObjectFactory previews;
         private readonly LiftAnimation animation;
+        private readonly IConnectionService connections;
+        private readonly bool railView=Environment.GetCommandLineArgs().Contains("-railView");
+        private readonly bool buildLift=Environment.GetCommandLineArgs().Contains("-buildLift");
+        private readonly bool rearBuild=Environment.GetCommandLineArgs().Contains("-rearBuild");
+        private readonly bool both=Environment.GetCommandLineArgs().Contains("-bothLift");
+        private readonly bool cross=Environment.GetCommandLineArgs().Contains("-crossLift");
+        private V UpperSide => cross?-Y:Y;
+        private readonly List<BlockObject> work=new List<BlockObject>();
+        private int builtAt;
         private readonly PositionDestinationFactory destinations;
         private readonly bool rush=Environment.GetCommandLineArgs().Contains("-rushLift");
         private readonly EntityService entityService;
@@ -116,7 +127,8 @@ namespace Andi.Paternoster.Tests
                      ITerrainService terrain, EntityRegistry entities, INavigationService nav,
                      SettlementReferenceService settlement, GameSaver saver, SpeedManager speed,
                      GameLoader loader, BlockValidator validator, EntityService entityService, INavMeshService mesh,
-                     BlockObjectFactory previews, LiftAnimation animation, PositionDestinationFactory destinations)
+                     BlockObjectFactory previews, LiftAnimation animation, PositionDestinationFactory destinations,
+                     IConnectionService connections)
         {
             this.templates=templates; this.factory=factory; this.blocks=blocks;
             this.terrain=terrain; this.entities=entities; this.nav=nav;
@@ -124,6 +136,7 @@ namespace Andi.Paternoster.Tests
             this.validator=validator;
             this.previews=previews;
             this.animation=animation;
+            this.connections=connections;
             this.destinations=destinations;
             this.entityService=entityService;
             this.mesh=mesh;
@@ -150,6 +163,12 @@ namespace Andi.Paternoster.Tests
                 camera.targetTexture=texture;
                 var target=NavigationCoordinateSystem.GridToWorld(origin)+new Vector3(.5f,2,0);
                 camera.transform.position=target+new Vector3(downView?8:-8,2,-5);
+                if (railView)
+                {
+                    camera.orthographicSize=2.15f;
+                    target=NavigationCoordinateSystem.GridToWorld(origin+Height*Z)+new Vector3(.5f,.14f,cross?-.6f:.6f);
+                    camera.transform.position=target+new Vector3(3,cross?5:8,cross?-7:7);
+                }
                 camera.transform.LookAt(target);
                 camera.Render();
                 RenderTexture.active=texture;
@@ -188,11 +207,13 @@ namespace Andi.Paternoster.Tests
         private BlockObject Place(string name, V p, bool finished = true)
         {
             var template = templates.GetAll<TemplateSpec>().Single(s => s.TemplateName == name);
-            if (!validator.BlocksValid(template.GetSpec<BlockObjectSpec>(),new Placement(p)))
+            bool rotate=rearBuild && (name==LiftPlacement.Main || name==LiftPlacement.Extension);
+            var placement=rotate?new Placement(p+X,Orientation.Cw180,FlipMode.Unflipped):new Placement(p);
+            if (!validator.BlocksValid(template.GetSpec<BlockObjectSpec>(),placement))
                 throw new Exception("Invalid placement "+name+" "+p);
             var setup = new EntitySetup.Builder(template.Blueprint);
-            return finished ? factory.CreateAsFinished(setup,new Placement(p))
-                            : factory.CreateAsUnfinished(setup,new Placement(p));
+            return finished ? factory.CreateAsFinished(setup,placement)
+                            : factory.CreateAsUnfinished(setup,placement);
         }
 
         private bool Clear(V p)
@@ -225,6 +246,7 @@ namespace Andi.Paternoster.Tests
                 var p = queue.Dequeue();
                 var a = p-(StartConfig.Staged?2:3)*Y;
                 var area = new HashSet<V>{a,a+X,a+Y,a+X+Y,a+2*X+Y,a+3*X+Y};
+                if (both || cross) for(int i=0;i<4;i++) area.Add(a-Y+i*X);
                 if (!StartConfig.Staged) area.Add(a+2*Y);
                 bool free = area.All(Clear) && Clear(p) && !area.Contains(door);
                 for (var q=p; free && q!=door; q=prev[q]) free=!area.Contains(q);
@@ -243,6 +265,11 @@ namespace Andi.Paternoster.Tests
                 }
             }
             if (origin==V.zero) throw new Exception("No test strip");
+            if (buildLift)
+            {
+                SetupBuild(center);
+                return;
+            }
             if (StartConfig.Staged)
             {
                 if (origin.z<2) throw new Exception("Test pit too shallow");
@@ -270,13 +297,16 @@ namespace Andi.Paternoster.Tests
                     for(int i=0;i<2;i++) Place("Path",origin+Y+i*X+h*Z);
                 for (int i=0;i<4;i++) Place(Platform,origin+Y+i*X+h*Z);
             }
-            Place("Path",origin+Y+Height*Z);
+            if (both || cross)
+                for(int h=StartConfig.Staged?0:-1;h<Height;h++)
+                    for(int i=0;i<4;i++) Place(Platform,origin-Y+i*X+h*Z);
+            Place("Path",origin+UpperSide+Height*Z);
             var inv = center.GetComponent<SimpleOutputInventory>().Inventory;
             inv.GiveExistingIgnoringCapacity(new GoodAmount("Plank",12));
             // Builders can work from one floor below. In the staged test
             // raise the work itself so a lower intermediate stop won't do.
-            Place("Path",origin+Y+2*X+Height*Z);
-            var target=origin+Y+3*X+Height*Z;
+            Place("Path",origin+UpperSide+2*X+Height*Z);
+            var target=origin+UpperSide+3*X+Height*Z;
             if (StartConfig.Staged)
             {
                 Place(Platform,target);
@@ -284,6 +314,80 @@ namespace Andi.Paternoster.Tests
             }
             site=Place(Platform,target,rush);
             Log("site " + site.Coordinates);
+        }
+
+        private void SetupBuild(BlockObject center)
+        {
+            var inv=center.GetComponent<SimpleOutputInventory>().Inventory;
+            foreach (var id in new[]{"Log","Plank"})
+                inv.GiveExistingIgnoringCapacity(new GoodAmount(id,90));
+            if (StartConfig.Staged)
+            {
+                terrain.UnsetTerrain(origin-Z,1);
+                terrain.UnsetTerrain(origin+X-Z,1);
+                for(int lane=0;lane<2;lane++) Place("Path",origin+Y+lane*X);
+            }
+            else
+            {
+                work.Add(Place("Stairs."+StartConfig.Faction,origin+2*Y,false));
+                origin+=Z;
+            }
+            first=Place(LiftPlacement.Main,origin-Z,false);
+            work.Add(first);
+            if (rearBuild)
+            {
+                if (first.TransformCoordinates(-Y)!=origin-Z+X+Y) throw new Exception("Rear setup mismatch");
+                Log("rear build rotated");
+            }
+            for (int h=1;h<Height;h++)
+                work.Add(Place(LiftPlacement.Extension,origin+(h+2)*Z,false));
+            for (int h=StartConfig.Staged?0:-1;h<Height;h++)
+                for (int lane=0;lane<2;lane++)
+                    work.Add(Place(Platform,origin+Y+lane*X+h*Z,false));
+            if (work.Any(o=>o.IsFinished)) throw new Exception("Expected unfinished sites");
+            Log("build queued="+work.Count+" entryStairs="+(StartConfig.Staged?0:1)+" origin="+origin);
+            speed.ChangeSpeed(7f);
+        }
+
+        private void CheckBuild()
+        {
+            if (frame%25!=0) return;
+            foreach (var obj in work.Where(o=>o.IsFinished).ToList())
+            {
+                var name=obj.GetComponent<TemplateSpec>().TemplateName;
+                Log("built "+name+" "+obj.Coordinates);
+                if (name==Platform) Place("Path",obj.Coordinates+Z);
+                work.Remove(obj);
+            }
+            if (frame%600==0)
+                foreach (var o in work)
+                {
+                    var c=o.GetComponent<ConstructionSite>();
+                    var accesses=o.GetComponent<ConstructionSiteAccessible>().Accessible.Accesses;
+                    Log("remaining "+o.Coordinates+" material="+c.MaterialProgress+" on="+c.IsOn+
+                        " access="+string.Join(" ",accesses.Select(NavigationCoordinateSystem.WorldToGridInt)));
+                }
+            if (frame>7500) throw new Exception("Construction timed out");
+            if (work.Count!=0) return;
+            if (builtAt==0) builtAt=frame;
+            if (frame<builtAt+50) return;
+            for (int h=0;h<=Height;h++) Rail(h,true);
+            CheckShafts();
+            for(int i=0;i<2;i++)
+                for(int j=0;j<2;j++)
+                {
+                    var a=origin+Y+i*X; var b=origin+Y+Height*Z+j*X;
+                    Check(a,b); Check(b,a);
+                }
+            var start=NavigationCoordinateSystem.GridToWorld(door);
+            var end=NavigationCoordinateSystem.GridToWorld(origin+Y+Height*Z);
+            if (!nav.FindInstantRoadPath(start,end,out _) ||
+                !nav.FindPathUnlimitedRange(start,end,new List<PathCorner>(),out _))
+                throw new Exception("District route missing after construction");
+            Log("district road=True path=True");
+            Log("routes passed");
+            Log("build passed frame="+frame);
+            Application.Quit();
         }
 
         private void Check(V a,V b)
@@ -314,18 +418,18 @@ namespace Andi.Paternoster.Tests
                 var q=corners[i].Position;
                 if (p.y==q.y)
                 {
-                    if ((p.z<origin.y+1 || q.z<origin.y+1) && p.x!=q.x)
+                    if ((p.z==origin.y+.5f || q.z==origin.y+.5f) && p.x!=q.x)
                         throw new Exception("Direct shaft change");
                     if (p.y>s.y && p.y<t.y || p.y>t.y && p.y<s.y)
                         throw new Exception("Intermediate lane switch");
                     continue;
                 }
                 if (p.x!=q.x || p.z!=q.z || p.z!=origin.y+.5f ||
-                    p.x!=origin.x+(s.y<t.y?.5f:1.5f))
+                    p.x!=origin.x+((s.y<t.y)!=rearBuild?.5f:1.5f))
                     throw new Exception("Incorrect shaft");
-                if (i<2 || i+1>=corners.Count || corners[i-2].Position.z!=origin.y+1.5f ||
-                    corners[i+1].Position.z!=origin.y+1.5f)
-                    throw new Exception("Boarding or alighting away from the front road");
+                if (i<2 || i+1>=corners.Count || corners[i-2].Position.z!=s.z ||
+                    corners[i+1].Position.z!=t.z)
+                    throw new Exception("Incorrect boarding or alighting side");
                 vertical++;
             }
             if (vertical!=1) throw new Exception("Expected one continuous ride");
@@ -347,7 +451,7 @@ namespace Andi.Paternoster.Tests
             public Walker Walker;
             public CharacterModel Model;
             public Vector3 Previous;
-            public bool Seen,Arrived,Replanned,Waited,AtEdge;
+            public bool Seen,Arrived,Replanned,Waited,AtEdge,Rear;
             public double Due;
             public int From,To;
             public CabinBookings.Ticket Ticket;
@@ -357,7 +461,7 @@ namespace Andi.Paternoster.Tests
         private int drops,peakDown,arrivals,departures,round,waitsAtStart,boardsAtStart,verified,lateRefresh,unassigned;
         private double previousFrame;
         private int earlyEntries,closeWaiters,bypasses,edgeChecks,boardJumps;
-        private int maxLoad,seatErrors,mixed,fullFrames,orderErrors;
+        private int maxLoad,seatErrors,mixed,fullFrames,orderErrors,bothSides;
 
         private void SendGroup()
         {
@@ -376,12 +480,13 @@ namespace Andi.Paternoster.Tests
                 if (enterer.IsInside) enterer.Exit();
                 int from=round==3 && index>=4?Height-1:Height;
                 int to=round==3 && index==3?Height-1:0;
-                c.Transform.position=top+new Vector3(round==3?0:index%3-1,from-Height,(index/3-1)*.14f);
+                bool rear=both && index%2!=0;
+                c.Transform.position=top+new Vector3(round==3 || both?0:index%3-1,from-Height,(index/3-1)*.14f-(rear?2:0));
                 c.GetComponent<MovementAnimator>().StopAnimatingMovement();
                 var goal=NavigationCoordinateSystem.GridToWorld(origin+Y+(index%2)*X+to*Z);
                 walker.GoTo(destinations.Create(goal,0));
                 if (!walker.CurrentDestinationReachable) throw new Exception("Unreachable rush destination");
-                group.Add(new Descent{Walker=walker, Model=model, Previous=model.Position,From=from,To=to});
+                group.Add(new Descent{Walker=walker, Model=model, Previous=model.Position,From=from,To=to,Rear=rear});
             }
             departures+=group.Count;
             previousFrame=Time.timeAsDouble;
@@ -409,29 +514,30 @@ namespace Andi.Paternoster.Tests
                     gate.Start.y==origin.z+r.From && gate.End.y==origin.z+r.To;
                 if (ticket && now>=gate.Due && previousFrame<gate.Due+.08 &&
                     (p-r.Previous).magnitude>3.6*(now-previousFrame)+.03) boardJumps++;
-                if (ticket && now<gate.Due && height==r.From && p.z>=origin.y+1)
+                float Depth(Vector3 v) => (v.z-origin.y-.5f)*(r.Rear?-1:1);
+                if (ticket && now<gate.Due && height==r.From && Depth(p)>=.5f)
                 {
                     if (!r.Waited) verified++;
                     if (r.Ticket!=null && r.Ticket!=gate.Ticket) orderErrors++;
                     r.Ticket=gate.Ticket;
                     r.Waited=true;
                     r.Due=gate.Due;
-                    if (Math.Abs(p.x-origin.x-1.5f)<.24f && p.z<origin.y+1.23f)
+                    if (Math.Abs(p.x-origin.x-1.5f)<.24f && Depth(p)<.73f)
                     {
                         if (!r.AtEdge) edgeChecks++;
                         r.AtEdge=true;
                         foreach(var other in group)
                         {
-                            if (other==r || other.From!=r.From || !other.Waited || other.Seen ||
+                            if (other==r || other.Rear!=r.Rear || other.From!=r.From || !other.Waited || other.Seen ||
                                 !animation.Observed.TryGetValue(other.Model,out var q)) continue;
                             if ((q-p).sqrMagnitude<.04f) closeWaiters++;
                             if (other.AtEdge && other.Due>gate.Due+.01 &&
-                                other.Previous.z<origin.y+1.23f && !r.Seen && r.Previous.z>=origin.y+1.23f)
+                                Depth(other.Previous)<.73f && !r.Seen && Depth(r.Previous)>=.73f)
                                 bypasses++;
                         }
                     }
                 }
-                if (ticket && now<gate.Due && (height<r.From-.01f || p.z<origin.y+1)) earlyEntries++;
+                if (ticket && now<gate.Due && (height<r.From-.01f || Depth(p)<.5f)) earlyEntries++;
                 if (Math.Abs(delta)>Circuit.Speed*(now-previousFrame)+.015)
                 {
                     if (++drops<=10) Log("rush jump round="+round+" person="+i+" t="+now+
@@ -448,7 +554,7 @@ namespace Andi.Paternoster.Tests
                         if (height<r.From-.20f && height>r.To+.20f)
                         {
                             float x=origin.x+1.5f+((gate.Ticket.Seat&1)==0?-.155f:.155f);
-                            float z=origin.y+.5f+(gate.Ticket.Seat<2?-.095f:.175f);
+                            float z=origin.y+.5f+(gate.Ticket.Seat<2?-.135f:.135f);
                             if (Math.Abs(p.x-x)>.005f || Math.Abs(p.z-z)>.005f) seatErrors++;
                         }
                         foreach(var other in group)
@@ -461,6 +567,7 @@ namespace Andi.Paternoster.Tests
                                 Math.Abs(q.x-origin.x-1.5f)>.18f) continue;
                             load++;
                             if (other.From!=r.From) mixed++;
+                            if (other.Rear!=r.Rear && other.From==r.From) bothSides++;
                             if (other.Ticket.Seat==gate.Ticket.Seat) seatErrors++;
                         }
                         maxLoad=Math.Max(maxLoad,load);
@@ -491,10 +598,54 @@ namespace Andi.Paternoster.Tests
                     " verified="+verified+" unassigned="+unassigned+" lateRefresh="+lateRefresh+
                     " early="+earlyEntries+" bypasses="+bypasses+" overlapSamples="+closeWaiters+" edgeChecks="+edgeChecks+
                     " boardJumps="+boardJumps+" maxLoad="+maxLoad+" seatErrors="+seatErrors+
-                    " mixed="+mixed+" full="+fullFrames+" orderErrors="+orderErrors);
+                    " mixed="+mixed+" full="+fullFrames+" orderErrors="+orderErrors+" bothSides="+bothSides);
                 animation.Report();
                 Application.Quit();
             }
+        }
+
+        private void Rail(int height,bool open,int lanes=2,bool rear=false)
+        {
+            for (int lane=0;lane<lanes;lane++)
+            {
+                var p=origin+(rear?-Y:Y)+height*Z+lane*X;
+                bool actual=connections.CanConnectInDirection(p,rear?Direction2D.Up:Direction2D.Down);
+                if (blocks.GetPathObjectAt(p)==null || actual!=open)
+                    throw new Exception("Path railing "+p+" open="+actual+" expected="+open);
+            }
+            Log("rail h="+height+" lanes="+lanes+" open="+open);
+        }
+
+        private void BothRoutes()
+        {
+            for(int h=2;h<=3;h++)
+            {
+                Rail(h,true,2,true);
+                for(int i=0;i<2;i++)
+                for(int j=0;j<2;j++)
+                {
+                    var a=origin+Y+h*Z+i*X;
+                    var b=origin-Y+h*Z+j*X;
+                    if (mesh.AreConnectedInstant(a,b) || mesh.AreConnectedRoadInstant(a,b) ||
+                        mesh.AreConnectedInstant(b,a) || mesh.AreConnectedRoadInstant(b,a))
+                        throw new Exception("Direct horizontal connection");
+                    var corners=new List<PathCorner>();
+                    if (nav.FindPathUnlimitedRange(NavigationCoordinateSystem.GridToWorld(a),
+                        NavigationCoordinateSystem.GridToWorld(b),corners,out _) &&
+                        !corners.Any(c=>c.Position.y!=a.z))
+                        throw new Exception("Horizontal shortcut");
+                }
+            }
+            foreach(var startSide in new[]{Y,-Y})
+            foreach(var endSide in new[]{Y,-Y})
+            for(int i=0;i<2;i++)
+            for(int j=0;j<2;j++)
+            {
+                var a=origin+startSide+2*Z+i*X;
+                var b=origin+endSide+3*Z+j*X;
+                Check(a,b); Check(b,a);
+            }
+            Log("both sides passed");
         }
 
         private void CheckShafts()
@@ -537,6 +688,11 @@ namespace Andi.Paternoster.Tests
                     }
                     else throw new Exception("Test settlement check failed");
                 }
+                if (buildLift && loader.IsNewGame)
+                {
+                    if (frame>=100) CheckBuild();
+                    return;
+                }
                 if (frame==130 && first!=null)
                 {
                     var a=NavigationCoordinateSystem.GridToWorld(origin+Y);
@@ -545,11 +701,16 @@ namespace Andi.Paternoster.Tests
                         nav.FindPathUnlimitedRange(a,b,new List<PathCorner>(),out _))
                         throw new Exception("Premature access");
                     Log("construction isolated");
+                    Rail(0,false);
+                    Rail(1,false);
                     first.GetComponent<ConstructionSite>().FinishNow();
                 }
                 if (frame==180 && first!=null)
                 {
                     animation.CheckAssembly(true,1);
+                    Rail(0,true);
+                    Rail(1,true);
+                    Rail(2,false);
                     Check(origin+Y,origin+Y+Z);
                     Check(origin+Y+Z+X,origin+Y+X);
                     Disconnected(origin+Y,origin+Y+2*Z);
@@ -559,14 +720,27 @@ namespace Andi.Paternoster.Tests
                 }
                 if (frame==215 && loader.IsNewGame)
                 {
-                    Disconnected(origin+Y,origin+Y+Height*Z);
-                    Place("Path",origin+Y+X+Height*Z);
+                    Rail(Height,false,1,cross);
+                    Rail(0,first!=null);
+                    if (railView) View();
+                    Disconnected(origin+Y,origin+UpperSide+Height*Z);
+                    Place("Path",origin+UpperSide+X+Height*Z);
+                    if (both)
+                        for(int h=2;h<=Height;h++)
+                            for(int i=0;i<2;i++) Place("Path",origin-Y+i*X+h*Z);
                     speed.ChangeSpeed(2f);
                 }
                 if (frame==335)
                 {
                     animation.CheckAssembly(!legacy,Height);
+                    if (!legacy)
+                    {
+                        Rail(0,true);
+                        Rail(Height,true,2,cross);
+                        if (railView) View();
+                    }
                     CheckShafts();
+                    if (both) BothRoutes();
                     if (first!=null)
                     {
                         Check(origin+Y+Z,origin+Y+2*Z);
@@ -575,22 +749,30 @@ namespace Andi.Paternoster.Tests
                     for (int i=0;i<2;i++)
                     for (int j=0;j<2;j++)
                     {
-                        var a=origin+Y+i*X; var b=origin+Y+Height*Z+j*X;
+                        var a=origin+Y+i*X; var b=origin+UpperSide+Height*Z+j*X;
                         Check(a,b); Check(b,a);
                     }
                     var start=NavigationCoordinateSystem.GridToWorld(door);
-                    var end=NavigationCoordinateSystem.GridToWorld(origin+Y+Height*Z);
+                    var end=NavigationCoordinateSystem.GridToWorld(origin+UpperSide+Height*Z);
                     if (!nav.FindInstantRoadPath(start,end,out _) ||
                         !nav.FindPathUnlimitedRange(start,end,new List<PathCorner>(),out _))
                         throw new Exception("District route missing");
                     Log("district road=True path=True");
                     Log("routes passed");
                     if(!loader.IsNewGame) { Application.Quit(); return; }
+                    if (both) entityService.Delete(blocks.GetPathObjectAt(origin-Y+X+2*Z));
                     if(first!=null)
                         entityService.Delete(blocks.GetPathObjectAt(origin+Y+X+Z));
                 }
                 if (frame==435 && first!=null)
                 {
+                    Rail(1,false,1);
+                    Rail(2,true);
+                    if (both)
+                    {
+                        Rail(2,false,1,true);
+                        Place("Path",origin-Y+X+2*Z);
+                    }
                     Disconnected(origin+Y,origin+Y+Z);
                     Check(origin+Y,origin+Y+Height*Z);
                     Check(origin+Y+Height*Z+X,origin+Y+X);
@@ -598,7 +780,12 @@ namespace Andi.Paternoster.Tests
                 }
                 if (frame==535 && loader.IsNewGame)
                 {
-                    if(first!=null) Check(origin+Y+Z,origin+Y+2*Z);
+                    if(first!=null)
+                    {
+                        Rail(1,true);
+                        if (both) Rail(2,true,2,true);
+                        Check(origin+Y+Z,origin+Y+2*Z);
+                    }
                     Log("stop checks passed");
                     if (Environment.GetCommandLineArgs().Contains("-liftSpeed300"))
                     {

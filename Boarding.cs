@@ -83,7 +83,7 @@ namespace Andi.Paternoster
             for(int i=0;i<path.Count;i++)
             {
                 var entry=path[i];
-                if (i==0 || i+2>=path.Count || !directions.TryOffset(entry.GroupId,out var inward) ||
+                if (i==0 || i+2>=path.Count || !directions.TryOffsets(entry.GroupId,out var route) ||
                     !lifts.TryStop(NavigationCoordinateSystem.WorldToGridInt(entry.Position),out var stop))
                 {
                     if (ride!=null) ride.Path.Add(entry);
@@ -94,7 +94,12 @@ namespace Andi.Paternoster
                     ride=new Ride(walker,ticks,lifts);
                     for(int j=0;j<i;j++) ride.Path.Add(path[j]);
                 }
-                ride.Insert(entry,path[++i],new Vector3(-inward.x,0,-inward.y),stop,directions.Walk);
+                var axis=new Vector3(-route.Axis.x,0,-route.Axis.y);
+                var lower=route.Lower==route.Axis?axis:-axis;
+                var upper=route.Upper==route.Axis?axis:-axis;
+                var exit=path[++i];
+                bool up=exit.Position.y>entry.Position.y;
+                ride.Insert(entry,exit,axis,up?lower:upper,up?upper:lower,stop,directions.Walk);
             }
             bool resumed=ride!=null && previous!=null && ride.Resume(previous);
             Forget(walker,true,resumed);
@@ -110,7 +115,7 @@ namespace Andi.Paternoster
             internal bool Passed;
             internal bool Landed;
             internal Gate Finishing;
-            internal Vector3 Start,End,Outward;
+            internal Vector3 Start,End,Axis,Outward,Leave;
             internal CabinBookings.Ticket Ticket;
             internal bool InLine;
             internal Vector3 WaitingPosition;
@@ -154,7 +159,8 @@ namespace Andi.Paternoster
                     if (Finishing.Display(model,now)) return true;
                     Finishing=null;
                 }
-                var side=Vector3.Cross(Vector3.up,Outward);
+                // Seat coordinates belong to the cabin, not the boarding side.
+                var side=Vector3.Cross(Vector3.up,Axis);
                 float column=(Ticket.Seat&1)==0?-1:1;
                 if (now<Due)
                 {
@@ -168,16 +174,16 @@ namespace Andi.Paternoster
                 if (elapsed<0)
                     model.Position=Start+spacing+Outward*Mathf.Lerp(Threshold,Circuit.DeckEdge,(float)((now-Due)/Circuit.SillSeconds));
                 else if (left<0)
-                    model.Position=End+Vector3.Lerp(Outward*Circuit.DeckEdge+spacing,Outward*WalkOff,(float)(-left/Circuit.SillSeconds));
+                    model.Position=End+Vector3.Lerp(Leave*Circuit.DeckEdge+spacing,Leave*WalkOff,(float)(-left/Circuit.SillSeconds));
                 else
                 {
                     // Enter and leave diagonally, with feet at deck height throughout.
                     double edge=Math.Max(0,1-Math.Min(elapsed,left)*Circuit.Speed/Step);
-                    float depth=Ticket.Seat<2?-.095f:.175f;
+                    float depth=Ticket.Seat<2?-.135f:.135f;
                     model.Position=Start+spacing+Vector3.up*(float)(Math.Sign(End.y-Start.y)*elapsed*Circuit.Speed)
-                        +Outward*Mathf.Lerp(depth,Circuit.DeckEdge,(float)edge);
+                        +Vector3.Lerp(Axis*depth,(elapsed<left?Outward:Leave)*Circuit.DeckEdge,(float)edge);
                     var upright=Quaternion.Euler(0,model.Rotation.eulerAngles.y,0);
-                    model.Rotation=Quaternion.RotateTowards(upright,Quaternion.LookRotation(Outward),450*Time.deltaTime);
+                    model.Rotation=Quaternion.RotateTowards(upright,Quaternion.LookRotation(Leave),450*Time.deltaTime);
                 }
                 return true;
             }
@@ -234,7 +240,7 @@ namespace Andi.Paternoster
                 var old=previous.current;
                 var gate=gates[0];
                 if (old==null || old.Start!=gate.Start || old.End!=gate.End ||
-                    old.Outward!=gate.Outward || old.Stop.Bookings!=gate.Stop.Bookings ||
+                    old.Outward!=gate.Outward || old.Leave!=gate.Leave || old.Stop.Bookings!=gate.Stop.Bookings ||
                     old.Stop.Offset!=gate.Stop.Offset || old.Arrival<=Time.timeAsDouble) return false;
                 part=previous.part;
                 nextTick=previous.nextTick;
@@ -268,13 +274,13 @@ namespace Andi.Paternoster
                 model=walker.GetComponent<CharacterModel>();
             }
 
-            internal void Insert(PathCorner entry,PathCorner exit,Vector3 outward,
+            internal void Insert(PathCorner entry,PathCorner exit,Vector3 axis,Vector3 outward,Vector3 leave,
                                  LiftAnimation.Landing stop,int walk)
             {
                 var a=entry.Position;
                 var b=exit.Position;
                 int index=Path.Count;
-                gates.Add(new Gate{Index=index,Stop=stop,Start=a,End=b,Outward=outward});
+                gates.Add(new Gate{Index=index,Stop=stop,Start=a,End=b,Axis=axis,Outward=outward,Leave=leave});
                 // Keep the simulation on accessible road tiles. A position in
                 // the shaft can trigger the game's stuck-citizen recovery.
                 // Exact binary fractions avoid accumulating coordinate error.
@@ -288,11 +294,11 @@ namespace Andi.Paternoster
                 Path.Add(new PathCorner(a+outward*Gate.Threshold,1,entry.GroupId));
                 Path.Add(new PathCorner(a+outward*.5625f,1,entry.GroupId));
                 Path.Add(new PathCorner(a+outward*.9375f,float.MaxValue,entry.GroupId));
-                Path.Add(new PathCorner(b+outward*Gate.Threshold,1,entry.GroupId));
-                Path.Add(new PathCorner(b+outward*Gate.WalkOff,1,walk));
+                Path.Add(new PathCorner(b+leave*Gate.Threshold,1,entry.GroupId));
+                Path.Add(new PathCorner(b+leave*Gate.WalkOff,1,walk));
                 // Keep vanilla end-of-path speed smoothing on the road.
-                Path.Add(new PathCorner(b+outward*.7f,1,walk));
-                Path.Add(new PathCorner(b+outward*.85f,1,walk));
+                Path.Add(new PathCorner(b+leave*.7f,1,walk));
+                Path.Add(new PathCorner(b+leave*.85f,1,walk));
             }
 
             internal void Moved(object sender,MovementEventArgs e)

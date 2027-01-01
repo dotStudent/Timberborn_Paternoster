@@ -10,10 +10,12 @@
 - [x] Schachtwechsel auf die Frontwege verlegt, unvollständige Halte gesperrt, Plattformen als normale Ziele entfernt.
 - [x] Gleichmäßiger Umlauf, leere Umkehrfahrten und zeitlich abgestimmter Wartepunkt vor den Schächten.
 - [x] Vier Plätze pro Kabine, Reihenfolge am Eingang und Mitnahme ab Zwischenhalten im Gruppentest geprüft.
+- [x] Biber errichten Grundmodul, zwei Verlängerungen und Stege ohne zusätzliche Bautreppe. Der Test legt Baustellen und normale Pfade automatisch an.
+- [x] Beidseitige Pfadpaare, Fahrten mit gegenüberliegendem Ausstieg, gemeinsame Viererbelegung und Ausschluss direkter horizontaler Schachtverbindungen getestet. Bau von der bisherigen Rückseite mit 180° gedrehter Anlage geprüft.
 
 ## Vor der Freigabe über Testsiedlungen hinaus
 
-1. Manuelles Platzieren und Bau durch Biber vom ersten Stamm bis zur Abnahme, Auswahl und Rotation in allen vier Orientierungen prüfen. Bauplätze wurden bislang automatisiert mit BlockValidator geprüft. Die Endmontage des Testsegments wurde ausgelöst.
+1. Manuelles Platzieren, Bauvorschau, Auswahl und Bauzugänge in allen vier Orientierungen prüfen. Hohe Baustellen ohne durchgehende Zwischenstege sowie fehlende und nachträglich ergänzte Zugänge prüfen.
 2. Gruppierung nach Position und Ausrichtung an versetzten, um 90° oder 180° gedrehten Nachbarn prüfen. Verdeckte Anschlüsse und fremde Dachwege prüfen.
 3. Mittleren Segmentabriss, gesperrten Abriss tragender Teile, Wiederaufbau, Speichern während der Fahrt und Laden einer laufenden Baustelle testen. Wegabriss zusätzlich bei Ankunft und während der Abfahrt messen.
 4. Normale Gebäude über der Anlage und Anlagen auf bestehenden Gebäuden prüfen. Verhalten eines vollständig überbauten Halts festlegen.

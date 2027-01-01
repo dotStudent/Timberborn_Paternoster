@@ -5,6 +5,8 @@
     "RequiredFeatureToggle": "",
     "DisablingFeatureToggle": ""
   },
+  "PaternosterEntranceSpec": {},
+  "PaternosterExtensionSpec": {},
   "BuildingSpec": {
     "SelectionSoundName": "Default",
     "LoopingSoundName": "",

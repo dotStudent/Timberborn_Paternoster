@@ -1,5 +1,22 @@
 # Änderungen
 
+## 0.3.0 · Beidseitige Zugänge
+
+- Beide Längsseiten können pro Etage unabhängig angeschlossen werden. Jede Fahrt wechselt die Höhe. Die vier Plätze je Kabine werden gemeinsam vergeben.
+- Kabinen und Rahmen sind beidseitig offen. Richtungspfeile, Schwellen und Weggeländer zeigen die Zugänge. Die Fahrtrichtung jedes Schachts bleibt fest.
+- Verlängerungen lassen sich von beiden Seiten errichten. Baukosten und Grundfläche bleiben gleich.
+
+## 0.2.10 · Ausbau ohne Hilfstreppe
+
+- Biber können Verlängerungen von der Vorderseite des bereits fertigen Aufzugs aus bauen. So lässt sich die obere Umkehr auch über mehrere Etagen ohne begleitende Treppe versetzen.
+- Die Baukosten bleiben gleich. Für den Einstieg auf +1 ist weiterhin ein Zugang nötig.
+- Ein neuer Spieltest lässt Biber das Grundmodul, zwei Verlängerungen und die Stege selbst errichten.
+
+## 0.2.9 · Geländer an den Zugängen
+
+- Auf Stegen öffnen sich die Pfadgeländer vor beiden Schächten, sobald der Halt mit einer anderen Etage verbunden ist.
+- Bau, Abriss und Laden aktualisieren die Anschlüsse. Die Fahrtrichtungen und die Kapazität bleiben gleich.
+
 ## 0.2.8 · Vier Plätze pro Plattform
 
 - Die Fahrgäste stehen in zwei Reihen mit je zwei Plätzen. Bei voller Kabine warten weitere Biber in Ankunftsreihenfolge auf dem Weg.
