@@ -1,6 +1,6 @@
 ID,Text,Comment
 Andi.Paternoster.Main,Paternoster – Grundmodul,
-Andi.Paternoster.Access,Halte auf +1 und +2. Je zwei Pfade an einer oder beiden Längsseiten anschließen. Nur für Etagenwechsel. Für ebenerdigen Einstieg einen Block tief versenken.,
+Andi.Paternoster.Access,Halte auf +1 und +2. Ein begehbares Feld vor dem passenden Schacht genügt. Beide Längsseiten sind offen. Rückweg einplanen! Für ebenerdigen Einstieg einen Block tief versenken.,
 Andi.Paternoster.Name,Paternoster – Verlängerung +1,
-Andi.Paternoster.Info,Bau von beiden Längsseiten möglich. Für den neuen Halt an der bisherigen oberen Umkehr zwei Pfade pro gewünschter Seite anschließen.,
+Andi.Paternoster.Info,Die bisherige obere Umkehr wird zum Halt. Ein- und Ausstieg sind auch ohne Pfad möglich. Jeder Schacht fährt nur in eine Richtung.,
 Andi.Paternoster.Alignment,Grundmodul separat bauen. Verlängerungen bündig und in gleicher Richtung auf den Paternoster setzen.,

@@ -1,6 +1,6 @@
 ID,Text,Comment
 Andi.Paternoster.Main,Paternoster – Base,
-Andi.Paternoster.Access,Stops at +1 and +2. Connect two paths on either or both long sides. Trips must change floors. Sink the base one block for ground-level access.,
+Andi.Paternoster.Access,Stops at +1 and +2. One walkable tile by the correct shaft on either long side is enough. Plan a return route! Sink the base one block for ground-level access.,
 Andi.Paternoster.Name,Paternoster – Extension +1,
-Andi.Paternoster.Info,Builders can work from either long side. Add two paths per side at the former upper return to open a new stop.,
+Andi.Paternoster.Info,The old upper return becomes a stop. Beavers can board and exit without a path. Each shaft travels in one direction only.,
 Andi.Paternoster.Alignment,Build the base separately. Align extensions with the lift directly below.,

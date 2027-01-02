@@ -7,7 +7,9 @@
 - [x] Grube und erhöhter Zugang über Treppe sowie vier Bauvorschauen in Standardausrichtung im Spiel geprüft.
 - [x] Automatische Spieltests mit beiden Fraktionen, Baustelle, Erweiterung, Transport und erneutem Laden. Einzelheiten in [TESTS.md](TESTS.md).
 - [x] Reproduzierbares ZIP, lokale Installation, Platzhalter und deutsche/englische Texte.
-- [x] Schachtwechsel auf die Frontwege verlegt, unvollständige Halte gesperrt, Plattformen als normale Ziele entfernt.
+- [x] Schachtwechsel außerhalb der Anlage, Kabinen als normale Ziele entfernt. Einzelzugänge seit 0.3.3 je Fahrtrichtung geprüft.
+- [x] Normales Warnsignal bei zwei gestrandeten Bibern nach selbstständig ausgeführtem Bauauftrag in der Testsiedlung geprüft.
+- [ ] Einzelzugänge bei großen Kolonien über längere Zeit testen.
 - [x] Gleichmäßiger Umlauf, leere Umkehrfahrten und zeitlich abgestimmter Wartepunkt vor den Schächten.
 - [x] Vier Plätze pro Kabine, Reihenfolge am Eingang und Mitnahme ab Zwischenhalten im Gruppentest geprüft.
 - [x] Biber errichten Grundmodul, zwei Verlängerungen und Stege ohne zusätzliche Bautreppe. Der Test legt Baustellen und normale Pfade automatisch an.

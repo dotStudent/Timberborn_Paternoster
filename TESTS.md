@@ -1,5 +1,37 @@
 # Testprotokoll
 
+## 0.3.3 · Rückkehr nach Bau einer Plattform am Abwärtsschacht
+
+Lauf 89, Rustikalruten auf Plains, separate Siedlung. Probe-Parameter `-paternosterTest -strandedLift -aboveLanding -rescueLift`. Der Test verfolgt die beiden ursprünglichen Fahrgäste anhand ihrer individuellen IDs, ohne ihnen Laufziele zu geben. Er prüft ihre Positionen in der Kabine, die Bezirkszuordnung, die Warnung und den Weg zum Bezirkszentrum.
+
+* Bild 750. Die Baustelle oben ist fertig. Beide Biber stehen auf dem einzigen Ausstiegsfeld ohne Bezirk und mit aktiver Warnung. Keine Rückroute.
+* Bild 820. Der Test erteilt den normalen Bauauftrag für die benachbarte Plattform vor dem Abwärtsschacht. Beide oberen Felder bleiben ohne Pfad. Während der Bauphase fand die Prüfung keine Rückroute.
+* Bild 1376. Die Plattform ist fertig. Ab Bild 1384 gibt es eine Rückroute. In Bild 1500 sind beide Biber dem Bezirk zugeordnet und beide Warnungen erloschen. Sie stehen noch oben.
+* Bilder 2249 und 2508. Die beiden ursprünglichen Biber fahren nacheinander im Abwärtsschacht. In Bild 2291 bzw. 2552 ist der jeweilige Biber unten und kann das Bezirkszentrum erreichen. Auch 100 Bilder später bleiben die Warnungen aus. Ein weiterer Biber fuhr während des Tests nach oben.
+* `python -B verify.py run89.log` bestanden. Lokale Aufnahmen `run89.lift790.png`, `run89.lift1411.png`, `run89.lift2254.png`, `run89.lift2576.png`. Reguläres 0.3.3-Paket nach dem Test mit unveränderter Prüfsumme installiert.
+
+## 0.3.3 · Zwei gestrandete Biber
+
+Rustikalruten auf Plains, separate Siedlungen. Im Probe-Build jeweils `-paternosterTest -strandedLift` und die genannten Zusatzparameter verwenden. Unten führen Treppe und zwei Pfade ans Wegenetz. Oben gibt es nur ein einzelnes Feld ohne Pfad vor dem Aufwärtsschacht. Der Test liest Position, Bezirkszuordnung, aktive Warnmeldungen und Routen aus. Er setzt keinen Status.
+
+* Lauf 84 ohne Zusatzparameter. Die Plattform direkt über dem Ausstieg lässt sich von unten bauen. Keine Fahrt.
+* Lauf 85 mit `-highLanding`. Der zwei Ebenen hohe Steg verhindert den Bau von unten. Die Baustelle belegt das einzige obere Standfeld selbst. Kein Arbeitsstandort, keine Fahrt.
+* Lauf 86 mit `-sendTwo`. Die Plattform wurde von unten gebaut. Erst danach erhielten zwei Biber den Ausstieg als Laufziel. Nach Freigabe der Verhaltenssteuerung zeigte das Spiel zweimal „Gestrandet“.
+* Lauf 87 mit `-aboveLanding`. Über dem Ausstieg steht bereits eine Plattform. Auf ihr wird die nächste Plattform als Baustelle platziert. Der einzige Arbeitsstandort liegt direkt darunter auf dem einsamen Ausstiegsfeld. Zwei Biber fuhren selbstständig hinauf, ohne vorgegebene Laufziele. In Bild 400 saßen beide oben und einer hatte das Warnsymbol. Ab Bild 800 war die Plattform fertig und beide hatten den Status „Gestrandet“. Zwei Ausstiege oben, keine Abwärtsfahrt, kein Rückweg zum Bezirkszentrum. Die Biber überlagern sich auf dem gemeinsamen Standfeld.
+
+* Lauf 88 wiederholt den autonomen Bau mit geänderter Kameraposition. Ab Bild 900 bis einschließlich Bild 1500 zwei Biber ohne Bezirk am Ausstieg, zwei verschiedene aktive Warnungen und keine Rückroute. Lokale Aufnahmen `run88.lift425.png` (Bau) und `run88.lift1330.png` (Meldung und Einzelstatus). Prüfung mit deutscher Spielsprache über `python -B verify.py run84.log run85.log run86.log run87.log run88.log`. Reguläres 0.3.3-Paket nach dem Test mit unveränderter Prüfsumme installiert.
+
+## 0.3.3 · Einzelzugänge in getrennten Testsiedlungen
+
+* Lauf 74, Rustikalruten, `-crossLift -railView -liftSpeed300`. Oben nur ein Pfad an der gegenüberliegenden Seite. Seine Öffnung wurde über den Verbindungsdienst und im Kamerabild geprüft. Hin- und Rückweg über den Steg ohne vollständiges Pfadpaar möglich. Nach dem zweiten Pfad neun Straßenrouten einschließlich Bezirksanschluss. Brettertransport, Rückfahrt und Speichern erfolgreich.
+* Läufe 75 und 76, Rustikalruten, `-singleLift`. Am oberen Halt fehlt die Fläche vor dem Abwärtsschacht. Der Test entfernt den einzelnen Pfad, schickt einen Biber auf den Steg und prüft das Fehlen eines direkten Rückwegs. Nach einer Verlängerung gelangt der Biber über die nächsthöhere Ebene und den anderen Schacht zurück. Die erste Testtreppe hatte unten keinen geraden Anschluss. Nach Ergänzung dieses Anschlusses verlief die Rückroute über die Treppe. Der Abbruch des Stegs trennte die Verbindung.
+* Lauf 77, Eisenzähne, `-stagedLift -bothLift -rushLift -liftSpeed300`. 16 Geländerprüfungen, 48 Straßenrouten und drei Gruppen mit je neun Fahrgästen. Alle 27 erreichten ihr Ziel. Höchstens vier pro Kabine, keine Sprünge, keine ungültigen Einstiege und keine belegte Umkehr.
+* Läufe 78 und 79, Rustikalruten, `-singleLift`. Der obere Steg besteht jetzt aus genau einem Feld ohne Nachbarn. In Lauf 78 gab es eine berechnete Umstiegsroute, aber die beiden erwarteten Einstiege fehlten im Log. Der Test prüft nun den tatsächlichen Standort vor der Weiterfahrt, das Erreichen der höheren Etage und beide Einstiege. In Lauf 79 stand der Biber auf dem isolierten Feld, fuhr weiter hinauf und am anderen Schacht wieder hinunter. Nach Abbruch, Rückbau der Verlängerung und Aufbau des einzelnen Feldes auf der anderen Seite gab es nur eine Abwärtsroute. Die Warnanzeige wurde bei diesem Test mit vorgegebenem Laufziel nicht geprüft.
+* Läufe 80 bis 82, Eisenzähne, `-stagedLift -crossLift -bareLift`. Auf der obersten Etage gibt es auf beiden Seiten nur Plattformen. Die Baustelle liegt auf der Gegenseite und lässt sich nur von dieser Etage aus fertigstellen. In Lauf 80 funktionierte die Route, aber der Auftrag blieb außerhalb der Baureichweite. Nach der Korrektur der Geländekosten fehlte in Lauf 81 die Schachtgruppe am Anfang der Abwärtsroute. Seit Lauf 82 wird jeder Höhenwechsel ohne Gruppenkennung auf eine aktive Liftverbindung geprüft. Brettertransport nach oben, fertiges Bauwerk, Rückfahrt nach unten und Speichern erfolgreich. Keine Bewegungsfehler und keine besetzten Umlenkungen.
+
+* Lauf 83, Rustikalruten, `-singleLift`. Der abschließende Build bestand den Test mit isolierter Fläche, Umstieg, Treppe, Abriss und einzelnem Abwärtsschacht erneut. Die Arbeitsaufträge in Lauf 82 wurden selbstständig vergeben. In Lauf 83 gab die Teststeuerung dem Biber das Ziel vor.
+* `python -B verify.py run74.log run76.log run77.log run79.log run82.log run83.log`, `Check-Circuit.ps1` und `Check-Landing.ps1` bestanden. Das reguläre Paket ohne Teststeuerung ließ sich zweimal identisch bauen. SHA-256 `68FA02C5D6223EFA97B3FE68EBDC5948F3EB5C417756BA36FBBF37AC585E74B2`.
+
 ## 0.3.2 · Metallblöcke für beide Bauteile
 
 * Das Paket enthält für beide Fraktionen dieselben Baupläne. `verify.py` prüft alle drei Warenkennungen gegen die installierten Spielvorlagen, beide Rezepte und jeweils 0 Wissenschaftspunkte.

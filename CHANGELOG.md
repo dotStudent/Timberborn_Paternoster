@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.3.3 · Ein- und Ausstieg ohne Pfad
+
+- Begehbare Flächen vor dem passenden Schacht erlauben Ein- und Ausstieg ohne Pfad. Ein einzelner Pfad öffnet sein eigenes Geländer.
+- Einwegfahrten sind möglich. Auf einem nur am Aufwärtsschacht erreichbaren Steg kann ein Biber weiter nach oben fahren oder einen vorhandenen Fußweg nutzen. Die Mod garantiert keinen Rückweg.
+- Die Bezirkswege nutzen weiterhin vollständige Pfadpaare.
+- Ein nachträglich gebauter Steg zum Abwärtsschacht kann gestrandeten Bibern die Rückfahrt ermöglichen. Im Spieltest kehrten beide Biber selbstständig in ihren Bezirk zurück.
+
 ## 0.3.2 · Metall für die Mechanik
 
 - Zum Bau des Grundmoduls werden zusätzlich 6 Metallblöcke benötigt, für jede Verlängerung 2. Die Kosten für Holz, Bretter und Forschung bleiben gleich.

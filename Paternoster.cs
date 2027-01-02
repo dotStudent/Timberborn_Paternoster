@@ -5,6 +5,7 @@ using Timberborn.BaseComponentSystem;
 using Timberborn.BlockObjectAccesses;
 using Timberborn.BlockObjectModelSystem;
 using Timberborn.BlockSystem;
+using Timberborn.TerrainSystem;
 using Timberborn.BlueprintSystem;
 using Timberborn.BuildingsNavigation;
 using Timberborn.Common;
@@ -25,6 +26,9 @@ namespace Andi.Paternoster
     {
         protected override void Configure()
         {
+            var transfers=new LiftTransfers();
+            Bind<LiftTransfers>().ToInstance(transfers);
+            AddProvisionListener(transfers);
             Bind<LiftDirections>().AsSingleton();
             Bind<LiftAnimation>().AsSingleton();
             Bind<LiftBoarding>().AsSingleton();
@@ -191,9 +195,8 @@ namespace Andi.Paternoster
         public static V Across(V inward) => new V(-inward.y,inward.x,0);
     }
 
-    // Only the two ordinary paths outside a stop may be destinations. No
-    // navigation node is created on either platform, even at the top.
-    public sealed class LiftNetwork : ILoadableSingleton, ILateUpdatableSingleton
+    // Only landings outside the shafts may be destinations.
+    public sealed class LiftNetwork : ILoadableSingleton, ILateUpdatableSingleton, ISingletonNavMeshListener
     {
         private sealed class Column
         {
@@ -201,6 +204,9 @@ namespace Andi.Paternoster
             public readonly SortedDictionary<int,int> Segments = new SortedDictionary<int,int>();
             public HashSet<NavMeshEdge> Edges = new HashSet<NavMeshEdge>();
             public HashSet<(V,V)> Entrances = new HashSet<(V,V)>();
+            public readonly List<Transfer> Singles = new List<Transfer>();
+            public readonly HashSet<V> Watched = new HashSet<V>();
+            public bool Dirty;
         }
 
         private readonly Dictionary<(V,V),Column> columns = new Dictionary<(V,V),Column>();
@@ -209,14 +215,30 @@ namespace Andi.Paternoster
         private readonly IBlockService blocks;
         private readonly LiftDirections directions;
         private readonly LiftAnimation animation;
+        private readonly ITerrainService terrain;
+        private readonly LiftTransfers transfers;
+        private readonly Dictionary<Blueprint,bool> floors=new Dictionary<Blueprint,bool>();
+        public void OnNavMeshUpdated(NavMeshUpdate update)
+        {
+            foreach (var column in columns.Values)
+                if (!column.Dirty)
+                    foreach (var p in column.Watched)
+                        if (update.Bounds.Contains(p)) { column.Dirty=true; break; }
+        }
         private readonly HashSet<(V,V)> entrances=new HashSet<(V,V)>();
         private readonly HashSet<V> dirtyPaths=new HashSet<V>();
         internal bool IsEntrance(V path,V shaft) => entrances.Contains((path,shaft));
 
         public void LateUpdateSingleton()
         {
-            // A second path or an extension can change the model at a tile
-            // that did not itself receive a placement event.
+            // Wait for native floor/wall changes to settle. Never modify the
+            // graph in its own update notification.
+            foreach (var item in columns)
+                if (item.Value.Dirty)
+                {
+                    item.Value.Dirty=false;
+                    Refresh(item.Key.Item1,item.Key.Item2,item.Value,null);
+                }
             if (dirtyPaths.Count==0) return;
             foreach (var p in dirtyPaths)
             {
@@ -227,19 +249,23 @@ namespace Andi.Paternoster
             }
             dirtyPaths.Clear();
         }
-        // FlowFieldPathBuilder omits the group on paths of just two nodes.
+        // FlowFieldPathBuilder can omit the group on a two-node route
+        // and on the first terrain step of a longer road-spill route.
         // Match only the exact directed endpoints of currently active rides.
         private readonly ConcurrentDictionary<(V,V),int> links = new ConcurrentDictionary<(V,V),int>();
         public bool TryGroup(V start,V end,out int group) => links.TryGetValue((start,end),out group);
 
         public LiftNetwork(EventBus events, INavMeshService mesh, IBlockService blocks,
-                           LiftDirections directions, LiftAnimation animation)
+                           LiftDirections directions, LiftAnimation animation, ITerrainService terrain,
+                           LiftTransfers transfers)
         {
             this.events=events;
             this.mesh=mesh;
             this.blocks=blocks;
             this.directions=directions;
             this.animation=animation;
+            this.terrain=terrain;
+            this.transfers=transfers;
         }
 
         public void Load() => events.Register(this);
@@ -269,6 +295,7 @@ namespace Andi.Paternoster
                 Refresh(origin,inward,column,null);
                 animation.Rebuild(origin,inward,column.Segments);
                 if (column.Segments.Count==0) columns.Remove(key);
+                column.Dirty=true;
             }
             else if (columns.Count!=0 && spec.TemplateName=="Path")
             {
@@ -285,51 +312,146 @@ namespace Andi.Paternoster
                         Refresh(second,inward,b,added?null:obj);
                 }
             }
+            else if (columns.Count!=0)
+            {
+                // A lone platform may have no native navigation edges at all.
+                foreach (var p in obj.PositionedBlocks.GetOccupiedCoordinates())
+                    foreach (var column in columns.Values)
+                        if (column.Watched.Contains(p)) column.Dirty=true;
+            }
         }
 
         private bool IsPath(V p,BlockObject removing)
         {
+            if (!blocks.Contains(p)) return false;
             var path=blocks.GetPathObjectAt(p);
             return path!=null && path!=removing && path.IsFinished &&
                    path.TryGetComponent<TemplateSpec>(out var spec) && spec.TemplateName=="Path";
         }
+
+        private bool GeneratesFloor(Blueprint blueprint)
+        {
+            if (floors.TryGetValue(blueprint,out var found)) return found;
+            // This spec is internal in 1.1.2.9. Only needed for isolated tiles.
+            foreach(var part in blueprint.Specs)
+                if (part.GetType().Name=="BlockObjectNavMeshSettingsSpec" &&
+                    part.GetType().GetProperty("GenerateFloorsOnStackable")?.GetValue(part) is true)
+                    return floors[blueprint]=true;
+            return floors[blueprint]=false;
+        }
+
+        private bool Surface(V p,BlockObject removing)
+        {
+            if (!blocks.Contains(p) || terrain.Underground(p)) return false;
+            var path=blocks.GetPathObjectAt(p);
+            if (path!=null && path!=removing && !IsPath(p,removing)) return false;
+            if (HasStep(p)) return true;
+            if (!terrain.OnGround(p))
+            {
+                var below=p-new V(0,0,1);
+                if (!blocks.Contains(below)) return false;
+                bool supported=false;
+                foreach (var floor in blocks.GetObjectsAt(below))
+                    if (floor!=removing && floor.IsFinished && floor.PositionedBlocks.HasStackableBlockAt(below)
+                        && floor.TryGetComponent<TemplateSpec>(out var spec) && GeneratesFloor(spec.Blueprint))
+                    {
+                        supported=true;
+                        break;
+                    }
+                if (!supported) return false;
+            }
+            // An isolated floor can have zero neighbours.
+            return blocks.GetBottomObjectAt(p)==null;
+        }
+
+        // Never use our own vertical edges to establish support.
+        private bool HasStep(V p) =>
+            mesh.AreConnectedInstant(p,p+V.left) || mesh.AreConnectedInstant(p,p+V.right) ||
+            mesh.AreConnectedInstant(p,p+V.up) || mesh.AreConnectedInstant(p,p+V.down);
+
+        private readonly record struct Side(V Road,V In,bool Up,bool Down,bool Pair,bool Paths);
 
         private void Refresh(V origin,V inward,Column column,BlockObject removing)
         {
             var next = new HashSet<NavMeshEdge>();
             var openings=new HashSet<(V,V)>();
             var across=LiftDirections.Across(inward);
-            var previous=new List<(V Road,V In)>(2);
-            var current=new List<(V Road,V In)>(2);
-            void Open(V road,V into)
+            var prior=new List<Side>();
+            var previous=new List<Side>();
+            var previousRoad=new List<Side>();
+            var current=new List<Side>(2);
+            var singles=column.Singles;
+            bool publish=singles.Count!=0;
+            singles.Clear();
+            column.Watched.Clear();
+
+            void AddSide(V p,V into)
             {
-                openings.Add((road,road+into));
-                openings.Add((road+across,road+across+into));
+                var below=p-new V(0,0,1);
+                column.Watched.Add(p);
+                column.Watched.Add(p+across);
+                column.Watched.Add(below);
+                column.Watched.Add(below+across);
+                bool a=IsPath(p,removing), b=IsPath(p+across,removing);
+                bool up=a || Surface(p,removing), down=b || Surface(p+across,removing);
+                if (!up && !down) return;
+                if (a) openings.Add((p,p+into));
+                if (b) openings.Add((p+across,p+across+into));
+                bool pair=up && down && ((a && b) || mesh.AreConnectedInstant(p,p+across));
+                current.Add(new Side(p,into,up,down,pair,a && b));
+            }
+
+            void Link(Side from,Side to,bool road)
+            {
+                var lower=from.Road;
+                var upper=to.Road+across;
+                int rise=upper.z-lower.z;
+                // District road spill only follows terrain steps costing <=1.
+                // Do not collapse a multi-floor gap into a single step.
+                float cost=!road && rise==1 ? 1f : 2f+rise*LiftDirections.CostPerLevel;
+                int group=directions.Group(inward,from.In,to.In);
+                next.Add(NavMeshEdge.CreateGrouped(lower,upper,group,road,cost));
+                next.Add(NavMeshEdge.CreateGrouped(upper,lower,group,road,cost));
             }
 
             void Stop(int level)
             {
                 var front=origin+new V(0,0,level);
-                var back=front+2*inward;
                 current.Clear();
-                if (IsPath(front,removing) && IsPath(front+across,removing)) current.Add((front,inward));
-                if (IsPath(back,removing) && IsPath(back+across,removing)) current.Add((back,-inward));
-                if (current.Count==0) return;
-                // Only connect distinct levels. The two sides of one level
-                // are never joined across a shaft.
-                foreach (var from in previous)
-                foreach (var to in current)
+                AddSide(front,inward);
+                AddSide(front+2*inward,-inward);
+                bool pair=false, road=false;
+                foreach(var to in current)
                 {
-                    var lower=from.Road;
-                    var upper=to.Road+across;
-                    float cost=2f+(level-lower.z)*LiftDirections.CostPerLevel;
-                    int group=directions.Group(inward,from.In,to.In);
-                    Open(lower,from.In);
-                    Open(to.Road,to.In);
-                    next.Add(NavMeshEdge.CreateGrouped(lower,upper,group,true,cost));
-                    next.Add(NavMeshEdge.CreateGrouped(upper,lower,group,true,cost));
+                    if (to.Pair)
+                    {
+                        pair=true;
+                        foreach(var from in previous)
+                            if (!from.Paths || !to.Paths) Link(from,to,false);
+                    }
+                    if (to.Paths)
+                    {
+                        road=true;
+                        foreach(var from in previousRoad) Link(from,to,true);
+                    }
+                    foreach(var from in prior)
+                    {
+                        if (from.Pair && to.Pair) continue;
+                        int group=directions.Group(inward,from.In,to.In);
+                        if (from.Up && to.Up)
+                            singles.Add(new Transfer(from.Road,to.Road,from.In,to.In,group,directions.Walk));
+                        if (from.Down && to.Down)
+                            singles.Add(new Transfer(to.Road+across,from.Road+across,to.In,from.In,group,directions.Walk));
+                    }
                 }
-                (previous,current)=(current,previous);
+                if (pair) previous.Clear();
+                if (road) previousRoad.Clear();
+                foreach(var side in current)
+                {
+                    prior.Add(side);
+                    if (side.Pair) previous.Add(side);
+                    if (side.Paths) previousRoad.Add(side);
+                }
             }
 
             int roof=-1;
@@ -341,6 +463,8 @@ namespace Andi.Paternoster
                 if (height>1 || z!=roof)
                 {
                     previous.Clear();
+                    prior.Clear();
+                    previousRoad.Clear();
                     // Existing saves with one-block modules keep their original stops.
                     hasTurns=height>1;
                     Stop(z+(hasTurns?1:0));
@@ -350,16 +474,28 @@ namespace Andi.Paternoster
                 // frees the old return level for passenger access.
                 Stop(roof-(hasTurns?2:0));
             }
+            // Timberborn drops nodes without neighbours. Keep an isolated
+            // landing on the terrain mesh without connecting it to any other
+            // tile, otherwise a walker can snap back to the floor below.
+            void KeepLanding(V p)
+            {
+                if (!HasStep(p)) next.Add(NavMeshEdge.CreateGrouped(p,p,directions.Walk,false,1f));
+            }
+            foreach(var ride in singles)
+            {
+                KeepLanding(ride.Start);
+                KeepLanding(ride.End);
+            }
             foreach (var edge in column.Edges)
                 if (!next.Contains(edge))
                 {
-                    links.TryRemove((edge.Start,edge.End),out _);
+                    if (edge.Start!=edge.End) links.TryRemove((edge.Start,edge.End),out _);
                     mesh.RemoveEdge(edge);
                 }
             foreach (var edge in next)
                 if (!column.Edges.Contains(edge))
                 {
-                    links[(edge.Start,edge.End)]=edge.GroupId;
+                    if (edge.Start!=edge.End) links[(edge.Start,edge.End)]=edge.GroupId;
                     mesh.AddEdge(edge);
                 }
             column.Edges=next;
@@ -368,6 +504,12 @@ namespace Andi.Paternoster
             foreach (var p in openings)
                 if (entrances.Add(p)) dirtyPaths.Add(p.Item1);
             column.Entrances=openings;
+            if (publish || singles.Count!=0)
+            {
+                var routes=new List<Transfer>();
+                foreach (var c in columns.Values) routes.AddRange(c.Singles);
+                transfers.Routes=routes.ToArray();
+            }
         }
     }
 
@@ -381,18 +523,22 @@ namespace Andi.Paternoster
             this.network=network;
         }
 
+        private int GroupAt(ReadOnlyList<FlowFieldPathNode> path,int i)
+        {
+            int group=path[i].GroupId;
+            if (group==directions.Walk && i+1<path.Count &&
+                Mathf.Abs(path[i].Position.y-path[i+1].Position.y)>=.5f &&
+                network.TryGroup(NavigationCoordinateSystem.WorldToGridInt(path[i].Position),
+                    NavigationCoordinateSystem.WorldToGridInt(path[i+1].Position),out int ride))
+                return ride;
+            return group;
+        }
+
         public bool Transform(ref int index, ReadOnlyList<FlowFieldPathNode> path,
                               List<PathCorner> corners)
         {
             if (index+1>=path.Count) return false;
-            int group=path[index].GroupId;
-            if (path.Count==2 && group==directions.Walk)
-            {
-                if (Mathf.Abs(path[0].Position.y-path[1].Position.y)<.5f ||
-                    !network.TryGroup(NavigationCoordinateSystem.WorldToGridInt(path[0].Position),
-                                      NavigationCoordinateSystem.WorldToGridInt(path[1].Position),out group))
-                    return false;
-            }
+            int group=GroupAt(path,index);
             if (!directions.TryOffsets(group,out var route)) return false;
             int end=index+1;
             var start=NavigationCoordinateSystem.WorldToGridInt(path[index].Position);
@@ -405,7 +551,7 @@ namespace Andi.Paternoster
             // The graph contains one public road step between two consecutive
             // rides. Stay aboard only when the next ride uses this same shaft.
             while (end+2<path.Count && path[end].GroupId==directions.Walk &&
-                   directions.TryOffsets(path[end+1].GroupId,out var continuation) &&
+                   directions.TryOffsets(GroupAt(path,end+1),out var continuation) &&
                    continuation.Axis==route.Axis)
             {
                 var again=NavigationCoordinateSystem.WorldToGridInt(path[end+1].Position);

@@ -21,7 +21,7 @@ Timberborn 1.1.2.9 berechnet in `ConstructionSiteAccessible` die niedrigste Arbe
 
 Die Blueprints beider Bauteile tragen `PaternosterEntranceSpec`. Ein `TemplateModule` ergänzt dort `LiftPathEntrance` als `IPathConnectionEnforcer`. Damit erkennt Timberborns `IConnectionService` für das dynamische Pfadmodell die Kante vom Pfad zum Schacht. Derselbe Mechanismus kommt im Spiel bei Toren zum Einsatz.
 
-`LiftNetwork.Refresh` erfasst die beiden Pfadfelder eines Halts erst beim Verbinden mit einem weiteren vollständigen Halt. Jede Öffnung gilt nur für das Paar aus Pfad und benachbarter Schachtzelle in der gedrehten Bauausrichtung. Ändert sich eine Öffnung, aktualisiert `LateUpdateSingleton` das Modell des noch vorhandenen Pfads über `BlockObjectModelController.UpdateModel()`. So reagieren auch entfernte Etagen auf das erste oder letzte erreichbare Ziel. Die Öffnungen werden beim Laden neu aufgebaut. Es entstehen keine zusätzlichen Navigationskanten oder Ziele in den Schächten.
+`LiftNetwork.Refresh` erfasst jeden fertigen Pfad auf einer Fahrgastetage separat. Jede Öffnung gilt nur für das Paar aus Pfad und benachbarter Schachtzelle in der gedrehten Bauausrichtung. Ändert sich eine Öffnung, aktualisiert `LateUpdateSingleton` das Modell des noch vorhandenen Pfads über `BlockObjectModelController.UpdateModel()`. Die Öffnungen werden beim Laden neu aufgebaut. Es entstehen keine zusätzlichen Navigationskanten oder Ziele in den Schächten.
 
 ## Bauhöhe und Halte
 
@@ -35,10 +35,24 @@ Die bisherige Vorlagen-ID `Paternoster1` bleibt erhalten. Zusammenhängende Stap
 
 1. Der Build ergänzt je eine TemplateCollection mit `Blueprints#append`. Beide Fraktionen verwenden dieselben zwei Vorlagen. Es gibt keinen Arbeitsplatzeingang. Die statischen `EdgeGroups` sind leer. Es gibt weder `PathSpec` noch automatisch erzeugte Fußböden auf den Schächten.
 2. Der gewöhnliche Weg, die gerade Treppe und die Wendeltreppe bieten nach außen halbe Kanten an. `NavMeshSource.UpdateConnectionBetweenNodes` verlangt zwei Angebote mit identischer Gruppen-ID. `RoadNavMeshGraph.ConnectNodes` trägt beide Richtungen ein. Eine halbe Kante allein ergibt keine Einbahnstraße. Die Treppen belegen für den oberen Anschluss eine zweite Ebene.
-3. `LiftNetwork` verarbeitet `EnteredFinishedStateEvent` und `ExitedFinishedStateEvent`. Der Schlüssel der Anlage bleibt die gedrehte Position des ersten Wegfelds auf der lokalen +Y-Seite und die Richtung in den Schacht. Auf jeder Etage prüft `IBlockService.GetPathObjectAt` beide Pfadpaare unabhängig voneinander. Bei einem Abbau wird das entfernte Objekt sofort ignoriert. Eine Etage ohne vollständiges Paar wird übersprungen. Eine Lücke im Schacht trennt die Anlage.
+3. `LiftNetwork` verarbeitet `EnteredFinishedStateEvent` und `ExitedFinishedStateEvent`. Der Schlüssel der Anlage bleibt die gedrehte Position des ersten Wegfelds auf der lokalen +Y-Seite und die Richtung in den Schacht. Auf jeder Etage prüft die Mod alle vier Zugangsfelder einzeln. Eine Lücke im Schacht trennt die Anlage.
 4. Über `INavMeshService.AddEdge` und `RemoveEdge` ändert die Mod nur die betroffenen Verbindungen zwischen jeweils zwei aufeinanderfolgenden vollständigen Halten. Die Suchkante verbindet das untere Wegfeld der Aufwärtsseite mit dem oberen der Abwärtsseite und umgekehrt. Eine rein vertikale Kante zwischen den Straßen würde durch die Decke der normalen Plattform gesperrt. Die Schachtpositionen selbst fehlen im Weggraphen. Ein Biber kann daher keine der Plattformen als reguläres Ziel wählen.
-5. Bindito registriert im Game-Kontext einen `IPathTransformer`. Auf der tatsächlichen Fahrt bleibt der Biber auf derselben Schachtseite. Er geht vom Weg in den Schacht, fährt senkrecht und tritt geradeaus auf den Weg davor. Eine seitliche Korrektur des Ziels erfolgt dort. Bei mehreren aufeinanderfolgenden Fahrten im selben Schacht entfällt der Zwischenausstieg. Bei Wegen mit nur zwei Knoten setzt `FlowFieldPathBuilder.AppendStartPoint` die Standardgruppe. Hier erkennt der Transformer die Fahrt am aktiven Paar der beiden Wegkoordinaten.
+5. Bindito registriert im Game-Kontext einen `IPathTransformer`. Auf der tatsächlichen Fahrt bleibt der Biber auf derselben Schachtseite. Er geht vom Zugang in den Schacht, fährt senkrecht und tritt geradeaus auf das Feld davor. Eine seitliche Korrektur des Ziels erfolgt dort. Bei mehreren aufeinanderfolgenden Fahrten im selben Schacht entfällt der Zwischenausstieg. Bei Wegen mit nur zwei Knoten und beim Übergang vom Gelände zum Straßenweg kann die Gruppenkennung fehlen. Der Transformer erkennt die Fahrt dann am aktiven Paar der beiden Wegkoordinaten.
 6. Es gibt keine zusätzlichen gespeicherten Zustände, keine Harmony-Patches und keinen eigenen Tick für Biber. Das Spiel erzeugt beim Laden die Fertigstellungsereignisse erneut. Die Teststeuerung ist nur im separaten Probe-Build enthalten.
+
+## Einzelzugänge ab 0.3.3
+
+Ein fertiger Pfad, ein regulärer ebener Schritt im Geländenetz oder eine freie Standfläche auf Gelände bzw. einem fertigen begehbaren Boden kommen als Zugang infrage. Die Prüfung einzelner Böden ohne Nachbarn liest die interne Blueprint-Eigenschaft `BlockObjectNavMeshSettingsSpec.GenerateFloorsOnStackable` per Reflection. Die Mod merkt sich die betroffenen Felder und die Ebene darunter. Änderungen im Navigationsnetz markieren betroffene Anlagen. Der nächste `LateUpdateSingleton` berechnet sie außerhalb der Benachrichtigung neu.
+
+Zwei benachbarte, miteinander verbundene Felder erlauben Fahrten in beiden Richtungen. Nur vollständige Pfadpaare erhalten Straßenkanten. Ein Halt auf freier Fläche erhält Geländekanten. Dabei bleiben die direkten Straßenverbindungen zwischen vollständigen Halten bestehen.
+
+`RoadSpillFlowFieldGenerator` verwendet `TerrainNavMeshGraph.GetCheapNeighbors`. Die installierte Version zählt nur Verbindungen mit Kosten bis 1. Eine beidseitige Geländekante über genau eine Ebene kostet deshalb 1. Eine einzelne Verbindung über mehrere Höhen behält die normale Berechnung. Die Kabinen fahren unverändert.
+
+Ein Standplatz ohne direkt begehbares Nachbarfeld verschwindet normalerweise aus dem Geländenetz. Eine Geländekante vom Feld zu sich selbst hält ihn für die Dauer der Verbindung als Standort gültig. Diese Kante erreicht keine andere Zelle und zählt weder als Bodenbeleg noch als Fahrstrecke.
+
+Bei nur einem erreichbaren Schacht erzeugt `LiftNetwork` gerichtete Fahrten zwischen den jeweiligen Feldern desselben Schachts. Diese Fahrten stehen außerhalb des symmetrischen Weggraphen. `LiftNavigation` in `Transfers.cs` versucht zuerst die unveränderte Spielroute. Falls diese fehlt, sucht die Mod nach einer Kombination aus gerichteten Fahrten und vom Spiel bestätigten Gehstrecken. Für die Bewegung entstehen die gleichen Einstiegspunkte, Schachtgruppen und Ausstiege wie bei regulären Fahrten. Ein oberer Steg kann den Umstieg zum Abwärtsschacht ermöglichen. Die Bezirkssuche nach reinen Straßen bleibt unverändert.
+
+Die geprüfte Spielversion bietet keinen öffentlichen Filter für gerichtete Kanten. Ein Bindito-`IProvisionListener` ergänzt daher bei `Accessible`, `Walker` und `PositionDestinationFactory` den Dienst im privaten Feld `_navigationService` per Reflection. Die Abhängigkeit ist versionsgebunden. Die Mod verändert keine Spieldateien, verwendet kein Harmony und speichert keine Routentabelle im Spielstand. Die Ermittlung des Gestrandet-Status bleibt beim Spiel.
 
 ## Beidseitige Halte ab 0.3.0
 
@@ -76,6 +90,6 @@ Pro Kabinenabstand wird eine ganze Zahl an Kettengliedern eingeplant. Jeder Kabi
 
 ## Grenzen
 
-Die reguläre Wegfindung übernimmt die Ziele. Änderungen während einer Fahrt behandelt Timberborn über `NavMeshObserver` und den nächstgelegenen begehbaren Punkt. Das kann zu einer sichtbaren Positionskorrektur führen. Eine Rückkehr zum ursprünglichen Einstieg ist dabei nicht garantiert. Die Regel für vollständige Halte prüft die beiden direkten Wege und garantiert keine durchgehend intakte Verbindung zum Bezirkszentrum nach beliebigen Umbauten.
+Die reguläre Wegfindung übernimmt die Ziele. Änderungen während einer Fahrt behandelt Timberborn über `NavMeshObserver` und den nächstgelegenen begehbaren Punkt. Das kann zu einer sichtbaren Positionskorrektur führen. Eine Rückkehr zum ursprünglichen Einstieg ist dabei nicht garantiert.
 
 Die Suchkosten des symmetrischen Graphen können insbesondere bei vielen Halten über der tatsächlichen Fahrzeit liegen. Vorschau, Dachwege, fremde Wegtypen und das Laden mitten in einer Fahrt benötigen weitere Tests. Der Build ist auf die geprüfte numerische Version festgelegt.

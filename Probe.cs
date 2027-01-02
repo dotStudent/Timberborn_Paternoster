@@ -11,6 +11,10 @@ using Timberborn.EnterableSystem;
 using Timberborn.WalkingSystem;
 using Timberborn.Carrying;
 using Timberborn.CharacterModelSystem;
+using Timberborn.CameraSystem;
+using Timberborn.GameDistricts;
+using Timberborn.StatusSystem;
+using Timberborn.SelectionSystem;
 using Timberborn.ConstructionSites;
 using Timberborn.Coordinates;
 using Timberborn.EntitySystem;
@@ -98,6 +102,22 @@ namespace Andi.Paternoster.Tests
         private readonly bool rearBuild=Environment.GetCommandLineArgs().Contains("-rearBuild");
         private readonly bool both=Environment.GetCommandLineArgs().Contains("-bothLift");
         private readonly bool cross=Environment.GetCommandLineArgs().Contains("-crossLift");
+        private readonly bool single=Environment.GetCommandLineArgs().Contains("-singleLift");
+        private readonly bool stranded=Environment.GetCommandLineArgs().Contains("-strandedLift");
+        private readonly bool high=Environment.GetCommandLineArgs().Contains("-highLanding");
+        private readonly bool above=Environment.GetCommandLineArgs().Contains("-aboveLanding");
+        private readonly bool rescue=Environment.GetCommandLineArgs().Contains("-rescueLift");
+        private readonly bool sendTwo=Environment.GetCommandLineArgs().Contains("-sendTwo");
+        private readonly List<GoodCarrier> testRiders=new List<GoodCarrier>();
+        private int dispatched, released;
+        private readonly CameraService gameCamera;
+        private readonly EntitySelectionService selection;
+        private readonly bool bare=Environment.GetCommandLineArgs().Contains("-bareLift");
+        private Walker passenger;
+        private BlockObject singlePath,singleFloor,singleExtension;
+        private int reached;
+        private int transferBoards;
+        private bool visitedHigher;
         private V UpperSide => cross?-Y:Y;
         private readonly List<BlockObject> work=new List<BlockObject>();
         private int builtAt;
@@ -133,7 +153,7 @@ namespace Andi.Paternoster.Tests
                      SettlementReferenceService settlement, GameSaver saver, SpeedManager speed,
                      GameLoader loader, BlockValidator validator, EntityService entityService, INavMeshService mesh,
                      BlockObjectFactory previews, LiftAnimation animation, PositionDestinationFactory destinations,
-                     IConnectionService connections)
+                     IConnectionService connections, CameraService gameCamera, EntitySelectionService selection)
         {
             this.templates=templates; this.factory=factory; this.blocks=blocks;
             this.terrain=terrain; this.entities=entities; this.nav=nav;
@@ -142,6 +162,8 @@ namespace Andi.Paternoster.Tests
             this.previews=previews;
             this.animation=animation;
             this.connections=connections;
+            this.gameCamera=gameCamera;
+            this.selection=selection;
             this.destinations=destinations;
             this.entityService=entityService;
             this.mesh=mesh;
@@ -272,8 +294,15 @@ namespace Andi.Paternoster.Tests
                 var a = p-(StartConfig.Staged?2:3)*Y;
                 var area = new HashSet<V>{a,a+X,a+Y,a+X+Y,a+2*X+Y,a+3*X+Y};
                 if (both || cross) for(int i=0;i<4;i++) area.Add(a-Y+i*X);
+                if (single)
+                {
+                    area.Add(a-Y); area.Add(a-Y+X); area.Add(a+Y-X);
+                    area.Add(a+Y-2*X); area.Add(a+2*Y-X); area.Add(a+2*Y-2*X);
+                    area.Add(a+3*Y-X); area.Add(a+3*Y-2*X);
+                }
                 if (!StartConfig.Staged) area.Add(a+2*Y);
-                bool free = area.All(Clear) && Clear(p) && !area.Contains(door);
+                bool free = area.All(Clear) && Clear(p) && !area.Contains(door) &&
+                            (!stranded || (door-p).sqrMagnitude>=25);
                 for (var q=p; free && q!=door; q=prev[q]) free=!area.Contains(q);
                 if (free)
                 {
@@ -310,11 +339,41 @@ namespace Andi.Paternoster.Tests
                 Preview(LiftPlacement.Main,origin+4*Z,false);
                 Preview(LiftPlacement.Extension,origin+4*Z,true);
                 Place("Stairs."+StartConfig.Faction,origin+2*Y);
-                for(int i=0;i<4;i++) Place(Platform,origin+Y+i*X);
+                for(int i=0;i<(stranded?2:4);i++) Place(Platform,origin+Y+i*X);
                 origin+=Z;
             }
             Log((StartConfig.Staged?"pit":"raised")+" foundation "+(origin-Z)+" first stop "+origin);
             for (int i=0;i<2;i++) Place("Path",origin+Y+i*X);
+            if (stranded)
+            {
+                if (high) Place(LiftPlacement.Extension,origin+3*Z);
+                Place(high?"Double"+Platform:Platform,origin+Y);
+                if (above) Place(Platform,origin+Y+Z);
+                var supply=center.GetComponent<SimpleOutputInventory>().Inventory;
+                foreach(string id in new[]{"Log","Plank"})
+                    supply.GiveExistingIgnoringCapacity(new GoodAmount(id,12));
+                gameCamera.MoveTargetTo(NavigationCoordinateSystem.GridToWorld(origin+Y+Z)+new Vector3(.35f,high?.92f:.2f,-.35f));
+                gameCamera.HorizontalAngle=135f;
+                gameCamera.VerticalAngle=18f;
+                gameCamera.SetZoomLevel(9.4f,0f);
+                if (above)
+                {
+                    gameCamera.HorizontalAngle=161f;
+                    gameCamera.VerticalAngle=12f;
+                    gameCamera.SetZoomLevel(8.4f,0f);
+                }
+                speed.ChangeSpeed(3f);
+                return;
+            }
+            if (single)
+            {
+                Place(Platform,origin+Y-X-Z);
+                Place(Platform,origin+Y-2*X-Z);
+                singleFloor=Place(Platform,origin+Y);
+                singlePath=Place("Path",origin+Y+Z);
+                speed.ChangeSpeed(2f);
+                return;
+            }
             for (int h=0;h<Height;h++)
             {
                 if (!StartConfig.Staged && h>0) Place(LiftPlacement.Extension,origin+(h+2)*Z);
@@ -325,12 +384,12 @@ namespace Andi.Paternoster.Tests
             if (both || cross)
                 for(int h=StartConfig.Staged?0:-1;h<Height;h++)
                     for(int i=0;i<4;i++) Place(Platform,origin-Y+i*X+h*Z);
-            Place("Path",origin+UpperSide+Height*Z);
+            if (!bare) Place("Path",origin+UpperSide+Height*Z);
             var inv = center.GetComponent<SimpleOutputInventory>().Inventory;
             inv.GiveExistingIgnoringCapacity(new GoodAmount("Plank",12));
             // Builders can work from one floor below. In the staged test
             // raise the work itself so a lower intermediate stop won't do.
-            Place("Path",origin+UpperSide+2*X+Height*Z);
+            if (!bare) Place("Path",origin+UpperSide+2*X+Height*Z);
             var target=origin+UpperSide+3*X+Height*Z;
             if (StartConfig.Staged)
             {
@@ -431,7 +490,7 @@ namespace Andi.Paternoster.Tests
             Application.Quit();
         }
 
-        private void Check(V a,V b)
+        private void Check(V a,V b,bool requireRoad=true)
         {
             var s=NavigationCoordinateSystem.GridToWorld(a);
             var t=NavigationCoordinateSystem.GridToWorld(b);
@@ -440,7 +499,7 @@ namespace Andi.Paternoster.Tests
             bool path=nav.FindPathUnlimitedRange(s,t,corners,out float distance);
             Log(a+" to "+b+" road="+road+" path="+path+" distance="+distance+
                 " corners="+string.Join(" ",corners.Select(c=>c.Position.ToString()+"#"+c.GroupId)));
-            if (!road || !path)
+            if ((requireRoad && !road) || !path)
             {
                 for(int h=0;h<Height;h++)
                 {
@@ -689,6 +748,311 @@ namespace Andi.Paternoster.Tests
             Log("both sides passed");
         }
 
+        private void CaptureUI()
+        {
+            var args=Environment.GetCommandLineArgs();
+            int i=Array.IndexOf(args,"-logFile");
+            if (i>=0 && i+1<args.Length)
+                ScreenCapture.CaptureScreenshot(System.IO.Path.ChangeExtension(args[i+1],"lift"+frame+".png"));
+        }
+
+        private void CheckStranded()
+        {
+            var upper=origin+Y+(high?2:1)*Z;
+            var landing=NavigationCoordinateSystem.GridToWorld(upper);
+            var center=NavigationCoordinateSystem.GridToWorld(door);
+            if (frame==145)
+            {
+                Check(origin+Y,upper,false);
+                site=Place(Platform,above?upper+Z:upper,false);
+                Log("platform order "+site.Coordinates);
+            }
+            if (frame<150) return;
+            if (above && !sendTwo && !rescue)
+            {
+                if (frame==360 || frame==425 || frame==870 || frame==1020 || frame==1330 || frame==1460)
+                    CaptureUI();
+                if (frame==950)
+                {
+                    gameCamera.VerticalAngle=9f;
+                    gameCamera.HorizontalAngle=108f;
+                    gameCamera.SetZoomLevel(7.2f,0f);
+                }
+                if (frame==1230)
+                {
+                    gameCamera.HorizontalAngle=165f;
+                    gameCamera.VerticalAngle=10f;
+                    gameCamera.SetZoomLevel(6.6f,0f);
+                }
+                if (frame==1380) selection.Unselect();
+            }
+            if (sendTwo && dispatched==0 && site.IsFinished)
+            {
+                dispatched=frame;
+                foreach (var c in carriers)
+                {
+                    if (c.IsCarrying || c.GetComponent<Enterer>().IsInside ||
+                        !c.TryGetComponent<Walker>(out var w)) continue;
+                    if (!nav.FindPathUnlimitedRange(c.Transform.position,landing,new List<PathCorner>(),out _)) continue;
+                    c.GetComponent<BehaviorManager>().DisableComponent();
+                    w.GoTo(destinations.Create(landing,0));
+                    if (!w.CurrentDestinationReachable) throw new Exception("Test destination unreachable");
+                    Log("sent "+c.GetComponent<EntityComponent>().EntityId+" from "+c.Transform.position);
+                    testRiders.Add(c);
+                    if (testRiders.Count==2) break;
+                }
+                if (testRiders.Count!=2) throw new Exception("Missing passengers");
+            }
+            if (dispatched>0 && released==0 && testRiders.All(c=>(c.Transform.position-landing).sqrMagnitude<.02f))
+            {
+                released=frame;
+                foreach(var c in testRiders) c.GetComponent<BehaviorManager>().EnableComponent();
+                Log("both arrived, AI enabled frame="+frame);
+            }
+            if (released>0)
+            {
+                int elapsed=frame-released;
+                if (elapsed==70 || elapsed==270 || elapsed==420 || elapsed==600) CaptureUI();
+                if (elapsed==300)
+                {
+                    gameCamera.HorizontalAngle=119f;
+                    gameCamera.VerticalAngle=12f;
+                    gameCamera.SetZoomLevel(6.6f,0f);
+                }
+                if (elapsed==485) selection.Select(testRiders[0]);
+                if (elapsed==670) { animation.Report(); Application.Quit(); }
+            }
+            if (frame%100==0)
+            {
+                var route=new List<PathCorner>();
+                bool outward=nav.FindPathUnlimitedRange(center,landing,route,out _);
+                bool back=nav.FindPathUnlimitedRange(landing,center,route,out _);
+                if (frame==200)
+                {
+                    foreach(var access in site.GetComponent<ConstructionSiteAccessible>().Accessible.Accesses)
+                        Log("work position "+access+" assigned="+nav.FindRoadToTerrainPath(center,access,out _,out _,out _)+
+                            " path="+nav.FindPathUnlimitedRange(center,access,route,out _));
+                }
+                int count=0,lost=0;
+                foreach(var c in carriers)
+                {
+                    if (NavigationCoordinateSystem.WorldToGridInt(c.Transform.position)!=upper) continue;
+                    count++;
+                    if (!c.GetComponent<Citizen>().HasAssignedDistrict) lost++;
+                    foreach(var s in c.GetComponent<StatusSubject>().ActiveStatuses)
+                        Log("occupant "+c.GetComponent<EntityComponent>().EntityId+" "+s.StatusDescription+" "+s.AlertDescription+" alert="+s.ShowAlert);
+                }
+                Log("trap frame="+frame+" finished="+site.IsFinished+" up="+outward+" back="+back+
+                    " onTile="+count+" districtless="+lost+" boarded="+animation.Boarded);
+                if (!rescue && (frame==200 || frame==600 || frame==1100)) CaptureUI();
+                if (!rescue && !sendTwo && frame==1100 && count>0)
+                    selection.Select(carriers.First(c=>NavigationCoordinateSystem.WorldToGridInt(c.Transform.position)==upper));
+            }
+            if (rescue) { CheckRescue(upper,landing,center); return; }
+            if (frame==1190) CaptureUI();
+            if (frame==(sendTwo?3300:above?1520:1250)) { animation.Report(); Application.Quit(); }
+        }
+
+        private BlockObject returnFloor;
+        private int trappedAt,completedAt,restoredAt,downAt,homeAt;
+        private readonly HashSet<GoodCarrier> descending=new HashSet<GoodCarrier>();
+        private readonly HashSet<GoodCarrier> returned=new HashSet<GoodCarrier>();
+
+        private static bool HasStrandedAlert(GoodCarrier c)
+        {
+            foreach(var s in c.GetComponent<StatusSubject>().ActiveStatuses)
+                if (s.ShowAlert && (s.AlertDescription=="Gestrandet" || s.AlertDescription=="Stranded")) return true;
+            return false;
+        }
+
+        // Only issue a normal building order. No walker commands, district
+        // assignments, extra paths or changes to the beavers' behaviour.
+        private void CheckRescue(V upper,Vector3 landing,Vector3 center)
+        {
+            if (frame>=4200 || (trappedAt==0 && frame>2000))
+            {
+                animation.Report();
+                throw new Exception("Recovery timeout");
+            }
+            bool Back() => nav.FindPathUnlimitedRange(landing,center,new List<PathCorner>(),out _);
+            if (trappedAt==0)
+            {
+                if (!site.IsFinished || frame%10!=0) return;
+                var trapped=carriers.Where(c=>NavigationCoordinateSystem.WorldToGridInt(c.Transform.position)==upper &&
+                    !c.GetComponent<Citizen>().HasAssignedDistrict && HasStrandedAlert(c)).ToList();
+                if (trapped.Count!=2 || Back()) return;
+                trappedAt=frame;
+                testRiders.AddRange(trapped);
+                foreach(var c in testRiders) Log("stranded id="+c.GetComponent<EntityComponent>().EntityId);
+                Log("rescue before frame="+frame+" back=False");
+                gameCamera.HorizontalAngle=166f;
+                gameCamera.VerticalAngle=12f;
+                gameCamera.SetZoomLevel(7.7f,0f);
+            }
+            if (frame==trappedAt+40) CaptureUI();
+            if (frame==trappedAt+70)
+            {
+                returnFloor=Place(Platform,upper+X-Z,false);
+                Log("rescue order frame="+frame+" coordinate="+returnFloor.Coordinates);
+            }
+            if (returnFloor==null) return;
+            if (!returnFloor.IsFinished)
+            {
+                if (frame==trappedAt+175) CaptureUI();
+                if (frame%10==0 && Back()) throw new Exception("Premature return");
+                return;
+            }
+            if (completedAt==0)
+            {
+                completedAt=frame;
+                Log("rescue built frame="+frame);
+            }
+            if (restoredAt==0 && Back())
+            {
+                restoredAt=frame;
+                Log("rescue route frame="+frame);
+                speed.ChangeSpeed(1f);
+            }
+            bool clear=true;
+            foreach(var c in testRiders)
+            {
+                var id=c.GetComponent<EntityComponent>().EntityId;
+                var model=c.GetComponent<CharacterModel>();
+                if (animation.ObservedGate.TryGetValue(model,out var gate) &&
+                    gate.Start.y==upper.z && gate.End.y==origin.z &&
+                    animation.Observed.TryGetValue(model,out var p) &&
+                    p.y>origin.z+.08f && p.y<upper.z-.08f && p.x>origin.x+1f &&
+                    descending.Add(c))
+                {
+                    Log("rescue descending id="+id+" frame="+frame+" position="+p);
+                    if (downAt==0) downAt=frame;
+                }
+                bool assigned=c.GetComponent<Citizen>().HasAssignedDistrict;
+                bool warning=HasStrandedAlert(c);
+                var pos=c.Transform.position;
+                if (!assigned || warning) clear=false;
+                if (frame%150==0) Log("rescue status id="+id+" pos="+pos+" assigned="+assigned+" warning="+warning);
+                if (descending.Contains(c) && pos.y<=origin.z+.01f && assigned && !warning &&
+                    nav.FindPathUnlimitedRange(pos,center,new List<PathCorner>(),out _) && returned.Add(c))
+                    Log("rescue returned id="+id+" frame="+frame+" position="+pos+" assigned=True warning=False");
+            }
+            if (downAt>0 && frame==downAt+5) CaptureUI();
+            if (frame==completedAt+35) CaptureUI();
+            if (returned.Count==2 && clear && homeAt==0)
+            {
+                homeAt=frame;
+                selection.Select(testRiders[0]);
+                Log("rescue home frame="+frame);
+            }
+            if (homeAt>0 && frame==homeAt+24) CaptureUI();
+            if (homeAt>0 && frame==homeAt+100)
+            {
+                if (!clear || restoredAt==0 || !Back() || blocks.GetPathObjectAt(upper)!=null ||
+                    blocks.GetPathObjectAt(upper+X)!=null) throw new Exception("Unstable rescue");
+                animation.Report();
+                Log("rescue passed");
+                Application.Quit();
+            }
+        }
+
+        private void CheckSingle()
+        {
+            var bottom=origin+Y;
+            var upper=bottom+Z;
+            var a=NavigationCoordinateSystem.GridToWorld(bottom);
+            var b=NavigationCoordinateSystem.GridToWorld(upper);
+            var path=new List<PathCorner>();
+            if (frame==180)
+            {
+                Log("adapter "+nav.GetType().Name);
+                Rail(1,true,1);
+                Check(bottom,upper,false);
+                if (nav.FindPathUnlimitedRange(b,a,path,out _) || nav.FindInstantRoadPath(b,a,out _))
+                    throw new Exception("Invented return");
+                entityService.Delete(singlePath);
+            }
+            if (frame==255)
+            {
+                Check(bottom,upper,false);
+                Log("isolated on mesh="+nav.IsOnNavMesh(b));
+                if (nav.FindPathUnlimitedRange(b,a,path,out _) || nav.FindPathUnlimitedRange(a,b+Vector3.right,path,out _))
+                    throw new Exception("Phantom landing");
+                var c=carriers.First(x=>x.TryGetComponent<Walker>(out _));
+                passenger=c.GetComponent<Walker>();
+                c.GetComponent<BehaviorManager>().DisableComponent();
+                var enterer=c.GetComponent<Enterer>();
+                if (enterer.IsInside) enterer.Exit();
+                c.Transform.position=a;
+                c.GetComponent<MovementAnimator>().StopAnimatingMovement();
+                passenger.GoTo(destinations.Create(b,0));
+                if (!passenger.CurrentDestinationReachable) throw new Exception("Walker failed to board");
+                Log("one-way bare tile passed");
+            }
+            if (frame>255 && reached==0 && (passenger.Transform.position-b).sqrMagnitude<.01f)
+            {
+                reached=frame;
+                Log("one-way arrived "+passenger.Transform.position);
+                singleExtension=Place(LiftPlacement.Extension,origin+3*Z);
+                for(int h=-1;h<=1;h++)
+                    for(int i=0;i<2;i++) Place(Platform,origin-Y+i*X+h*Z);
+            }
+            if (reached>0 && frame==reached+85)
+            {
+                Log("before transfer "+passenger.Transform.position);
+                if ((passenger.Transform.position-b).sqrMagnitude>.04f)
+                    throw new Exception("Lost isolated landing");
+                if (!nav.FindPathUnlimitedRange(b,a,path,out _) || !path.Any(p=>p.Position.y==a.y+2))
+                    throw new Exception("Missing transfer via upper floor");
+                Log("return via higher floor "+string.Join(" ",path.Select(p=>p.Position)));
+                transferBoards=animation.Boarded;
+                passenger.GoTo(destinations.Create(a,0));
+                if (!passenger.CurrentDestinationReachable) throw new Exception("Walker failed to transfer");
+            }
+            if (reached>0 && passenger.Transform.position.y>a.y+1.9f) visitedHigher=true;
+            if (reached>0 && frame>reached+85 && (passenger.Transform.position-a).sqrMagnitude<.01f)
+            {
+                if (!visitedHigher || animation.Boarded-transferBoards<2)
+                    throw new Exception("Skipped transfer");
+                Log("transfer arrived "+passenger.Transform.position);
+                Place(Platform,bottom-X);
+                Place(Platform,bottom-X+Y-Z);
+                Place(Platform,bottom-2*X+Y-Z);
+                Place(Platform,bottom-X+2*Y-Z);
+                Place(Platform,bottom-2*X+2*Y-Z);
+                Place("Stairs."+StartConfig.Faction,bottom-X+Y);
+                foreach (var tile in new[]{upper,upper-X,bottom-X+2*Y,bottom-2*X+2*Y,
+                                            bottom-2*X+Y,bottom-2*X,bottom-X})
+                    Place("Path",tile);
+                reached=-frame;
+            }
+            if (reached<0 && frame==-reached+65)
+            {
+                bool ok=nav.FindPathUnlimitedRange(b,a,path,out _);
+                Log("stair route "+string.Join(" ",path.Select(p=>p.Position)));
+                if (!ok || path.Any(p=>p.Position.y>a.y+1))
+                    throw new Exception("Stairs not used");
+                Log("stairs return passed");
+                entityService.Delete(blocks.GetPathObjectAt(upper));
+                entityService.Delete(singleFloor);
+            }
+            if (reached<0 && frame==-reached+125)
+            {
+                Disconnected(bottom,upper);
+                entityService.Delete(singleExtension);
+                Place(Platform,bottom+X);
+            }
+            if (reached<0 && frame==-reached+190)
+            {
+                Check(upper+X,bottom+X,false);
+                if (nav.FindPathUnlimitedRange(a,b+Vector3.right,path,out _))
+                    throw new Exception("Invented ascent");
+                Log("single descent passed");
+                Log("single checks passed");
+                Application.Quit();
+            }
+            if (frame>1350) throw new Exception("Single timeout "+passenger?.Transform.position);
+        }
+
         private void CheckShafts()
         {
             for (int h=0;h<=Height;h++)
@@ -729,6 +1093,8 @@ namespace Andi.Paternoster.Tests
                     }
                     else throw new Exception("Test settlement check failed");
                 }
+                if (stranded && loader.IsNewGame) { CheckStranded(); return; }
+                if (single && loader.IsNewGame) { CheckSingle(); return; }
                 if (buildLift && loader.IsNewGame)
                 {
                     if (frame>=100) CheckBuild();
@@ -761,17 +1127,33 @@ namespace Andi.Paternoster.Tests
                 }
                 if (frame==215 && loader.IsNewGame)
                 {
-                    Rail(Height,false,1,cross);
-                    Rail(0,first!=null);
-                    if (railView) View();
-                    Disconnected(origin+Y,origin+UpperSide+Height*Z);
-                    Place("Path",origin+UpperSide+X+Height*Z);
-                    if (both)
-                        for(int h=2;h<=Height;h++)
-                            for(int i=0;i<2;i++) Place("Path",origin-Y+i*X+h*Z);
-                    speed.ChangeSpeed(2f);
+                    if (bare)
+                    {
+                        var top=origin+UpperSide+Height*Z;
+                        if (blocks.GetPathObjectAt(top)!=null || blocks.GetPathObjectAt(top+X)!=null)
+                            throw new Exception("Path on bare landing");
+                        Check(origin+Y,top,false);
+                        Check(top+X,origin+Y+X,false);
+                        CheckShafts();
+                        Log("bare routes passed");
+                        speed.ChangeSpeed(3f);
+                    }
+                    else
+                    {
+                        Rail(Height,true,1,cross);
+                        Rail(0,true);
+                        if (railView) View();
+                        Check(origin+Y,origin+UpperSide+Height*Z,false);
+                        Check(origin+UpperSide+Height*Z+X,origin+Y+X,false);
+                        Log("single path and bare landing passed");
+                        Place("Path",origin+UpperSide+X+Height*Z);
+                        if (both)
+                            for(int h=2;h<=Height;h++)
+                                for(int i=0;i<2;i++) Place("Path",origin-Y+i*X+h*Z);
+                        speed.ChangeSpeed(2f);
+                    }
                 }
-                if (frame==335)
+                if (!bare && frame==335)
                 {
                     animation.CheckAssembly(!legacy,Height);
                     if (!legacy)
@@ -805,21 +1187,21 @@ namespace Andi.Paternoster.Tests
                     if(first!=null)
                         entityService.Delete(blocks.GetPathObjectAt(origin+Y+X+Z));
                 }
-                if (frame==435 && first!=null)
+                if (!bare && frame==435 && first!=null)
                 {
-                    Rail(1,false,1);
+                    Rail(1,true,1);
                     Rail(2,true);
                     if (both)
                     {
-                        Rail(2,false,1,true);
+                        Rail(2,true,1,true);
                         Place("Path",origin-Y+X+2*Z);
                     }
-                    Disconnected(origin+Y,origin+Y+Z);
+                    Check(origin+Y,origin+Y+Z,false);
                     Check(origin+Y,origin+Y+Height*Z);
                     Check(origin+Y+Height*Z+X,origin+Y+X);
                     Place("Path",origin+Y+X+Z);
                 }
-                if (frame==535 && loader.IsNewGame)
+                if (!bare && frame==535 && loader.IsNewGame)
                 {
                     if(first!=null)
                     {
@@ -883,7 +1265,7 @@ namespace Andi.Paternoster.Tests
                     maxRiders=Math.Max(maxRiders,moving);
                     if (interruptedAt>0 && frame==interruptedAt+90)
                     {
-                        Disconnected(origin+Y,origin+Y+Height*Z);
+                        Check(origin+Y,origin+Y+Height*Z,false);
                         var p=interruptedRider.Transform.position;
                         Log("interrupted rider "+p+" on mesh="+nav.IsOnNavMesh(p));
                         if (!nav.IsOnNavMesh(p)) throw new Exception("Stranded in shaft");

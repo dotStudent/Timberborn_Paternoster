@@ -28,15 +28,17 @@ def compile_code(probe):
     namespaces += ' Characters CharacterModelSystem AssetSystem Timbermesh TimbermeshDTO LevelVisibilitySystem'
     namespaces += ' WalkingSystem CharacterMovementSystem TickSystem WorldPersistence'
     namespaces += ' TemplateInstantiation PathSystem BlockObjectModelSystem'
-    namespaces += ' BuildingsNavigation BlockObjectAccesses MapStateSystem'
+    namespaces += ' BuildingsNavigation BlockObjectAccesses MapStateSystem TerrainSystem'
     if probe:
         refs.append(managed/'UnityEngine.ImageConversionModule.dll')
+        refs.append(managed/'UnityEngine.ScreenCaptureModule.dll')
+        namespaces += ' CameraSystem GameDistricts StatusSystem SelectionSystem'
         namespaces += ' BehaviorSystem EnterableSystem'
         namespaces += ' ConstructionSites Carrying InventorySystem Goods SimpleOutputBuildings Buildings'
-        namespaces += ' GameSceneLoading MapRepositorySystem GameSaveRuntimeSystem GameSaveRepositorySystem SettlementNameSystem TimeSystem TerrainSystem GameStartup'
+        namespaces += ' GameSceneLoading MapRepositorySystem GameSaveRuntimeSystem GameSaveRepositorySystem SettlementNameSystem TimeSystem GameStartup'
     refs.extend(managed/('Timberborn.'+name+'.dll') for name in namespaces.split())
     args.extend('/reference:'+str(path) for path in refs)
-    subprocess.run(args + ['Paternoster.cs','Circuit.cs','Cabins.cs','Boarding.cs'] + (['/define:PROBE','Probe.cs'] if probe else []), cwd=root,check=True)
+    subprocess.run(args + ['Paternoster.cs','Transfers.cs','Circuit.cs','Cabins.cs','Boarding.cs'] + (['/define:PROBE','Probe.cs'] if probe else []), cwd=root,check=True)
     return (root/'Paternoster.dll').read_bytes()
 
 

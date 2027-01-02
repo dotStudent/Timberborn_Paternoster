@@ -2,7 +2,7 @@
 
 Ein Aufzug für **Rustikalruten und Eisenzähne** auf **2 × 1 Feldern**. In einem Schacht geht es nach oben, im anderen nach unten. **Beide Längsseiten sind offen.** Jede Kabine nimmt bis zu vier Biber mit, auch wenn sie Waren tragen. Der Aufzug braucht weder Energie noch Personal.
 
-**[Paternoster.zip herunterladen · Version 0.3.2](https://github.com/dotStudent/Timberborn_Paternoster/releases/download/v0.3.2/Paternoster.zip)** · [Zur Release-Seite](https://github.com/dotStudent/Timberborn_Paternoster/releases/tag/v0.3.2)
+**[Paternoster.zip herunterladen · Version 0.3.3](https://github.com/dotStudent/Timberborn_Paternoster/releases/download/v0.3.3/Paternoster.zip)** · [Zur Release-Seite](https://github.com/dotStudent/Timberborn_Paternoster/releases/tag/v0.3.3)
 
 > [!IMPORTANT]
 > Dies ist eine Testversion für **Timberborn 1.1.2.9 unter Windows**. Probiere sie in einer neuen Testsiedlung oder mit einer Kopie deines Spielstands aus. Der Mod enthält eine C#-DLL. Lade ihn nur aus einer Quelle, der du vertraust.
@@ -37,11 +37,13 @@ Timberborn
 
 Ein Grundmodul mit zwei Verlängerungen kostet insgesamt **16 Rohholz, 24 Bretter und 10 Metallblöcke**. Beide Bauteile sind von Anfang an sichtbar. Du kannst sie ohne zusätzliche Forschung bauen, sobald die Materialien im Bezirk verfügbar sind.
 
-**Jeder Zugang braucht zwei fertige Pfade nebeneinander**, je einen direkt vor jedem Schacht. Die zwei Pfadfelder kommen zur Grundfläche des Aufzugs hinzu.
+**Seit Version 0.3.3 genügt ein begehbares Feld direkt vor dem passenden Schacht.** Die Biber können auf einem fertigen Steg oder auf freiem Boden auch ohne Pfad ein- und aussteigen. Ein einzelner Pfad öffnet sein Geländer zum Schacht. Für einen Anschluss ans Bezirkswegenetz legst du weiterhin zwei Pfade nebeneinander.
 
-Auf jeder Etage kannst du eine oder beide Längsseiten anschließen. Für beide Seiten brauchst du vier Pfadfelder. Ein einzelner Pfad auf jeder Seite reicht nicht. Die Biber können unten auf der Dorfseite einsteigen und oben auf der Gebäudeseite aussteigen. **Jede Fahrt wechselt die Etage.** Beide Seiten teilen sich die vier Plätze einer Kabine.
+Auf jeder Etage kannst du eine oder beide Längsseiten anschließen. Die Biber können unten auf der Dorfseite einsteigen und oben auf der Gebäudeseite aussteigen. **Jede Fahrt wechselt die Etage.** Beide Seiten teilen sich die vier Plätze einer Kabine.
 
-Auf Stegen erkennst du am Geländer, ob der Halt nutzbar ist. Sobald mindestens zwei Etagen vollständig angeschlossen sind, öffnet sich das Geländer vor beiden Schächten. Entfernst du einen der beiden Pfade, schließt es sich am verbleibenden Pfad wieder.
+**Plane den Rückweg mit ein.** Wer nur den Aufwärtsschacht erreicht, kann von dort nur weiter nach oben fahren. Ein Biber kann auf einer höheren Etage über einen Steg zum Abwärtsschacht wechseln oder schon am Ausstieg über eine Treppe zurücklaufen. Fehlt jede Rückkehrmöglichkeit, kann er dort stranden. Ein offenes Geländer zeigt den Zugang zum Schacht an und garantiert keinen Rückweg.
+
+Für Baustellen gelten weiterhin die Reichweitengrenzen des Spiels. Auf einem Steg mit zwei begehbaren Feldern können Bauarbeiter eine Etage über dem letzten Pfadpaar auch ohne weitere Pfade arbeiten. Für die Versorgung entfernter Gebäude empfiehlt sich ein durchgehender Anschluss ans Wegenetz.
 
 <p align="center">
   <a href="Paternoster-Oben.png"><img src="Paternoster-Oben.png" width="340" alt="Obere Umlenkung mit zwei Ketten und geöffnetem Steggeländer"></a>
@@ -72,7 +74,7 @@ Alle Höhen beziehen sich auf das Gelände vor dem Aufzug.
 
 ### Weitere Stockwerke anschließen
 
-Setze die **Verlängerung +1** bündig und in derselben Ausrichtung auf den Aufzug. Die obere Umkehr wandert um einen Block nach oben. Auf der frei gewordenen Ebene kannst du mit zwei Pfaden einen weiteren Halt einrichten. Für drei Obergeschosse mit Einstieg auf Geländehöhe brauchst du ein versenktes Grundmodul und zwei Verlängerungen.
+Setze die **Verlängerung +1** bündig und in derselben Ausrichtung auf den Aufzug. Die obere Umkehr wandert um einen Block nach oben. Auf der frei gewordenen Ebene kannst du einen weiteren Halt einrichten. Für drei Obergeschosse mit Einstieg auf Geländehöhe brauchst du ein versenktes Grundmodul und zwei Verlängerungen.
 
 **Die Verlängerungen lassen sich ohne Hilfstreppe bis zur Spitze bauen.** Lass den unteren Halt für die Bauarbeiter zugänglich. Sie können von beiden Längsseiten aus arbeiten. Du kannst mehrere Verlängerungen auf einmal planen. Die Biber bauen sie von unten nach oben.
 
@@ -92,8 +94,9 @@ Die Kabinen fahren durchgehend. Pro Einstieg zählt die Ankunftsreihenfolge. Bei
 |---|---|
 | Der Mod fehlt in der Liste. | Liegen `manifest.json` und `Paternoster.dll` direkt unter `Mods\Paternoster`? Ein doppelter Ordner `Paternoster\Paternoster` verhindert die Erkennung. |
 | Die Bauteile fehlen. | Ist **Paternoster (Prototype)** aktiv und wurde das Spiel neu gestartet? Suche unter **Pfade und Strukturen**. |
-| Biber fahren an einer Etage vorbei. | Sind beide Pfade direkt vor der offenen Seite fertig und auf einer Halteebene? Ein einzelner Pfad reicht nicht. |
-| Niemand benutzt die Anlage. | Prüfe mindestens zwei vollständige Halte, die Verbindung zum Bezirkszentrum und ein erreichbares Ziel. Andere Wege können günstiger sein. |
+| Biber fahren an einer Etage vorbei. | Gibt es auf der Halteebene direkt vor dem Schacht der gewünschten Richtung ein begehbares Feld? |
+| Das Spiel meldet „Gestrandet“. | Baue neben dem Ausstieg eine Plattform vor dem Abwärtsschacht. Wenn der untere Halt ans Wegenetz angeschlossen ist, können die Biber nach Fertigstellung auch ohne oberen Pfad zurückfahren. Die Warnung kann schon vor der Abfahrt verschwinden. |
+| Niemand benutzt die Anlage. | Prüfe die Zugänge an zwei unterschiedlichen Höhen, die Verbindung zum Bezirkszentrum und ein erreichbares Ziel. Andere Wege können günstiger sein. |
 | Die Verlängerung lässt sich nicht platzieren. | Prüfe, ob beide Felder genau über demselben Aufzug liegen und die Ausrichtung übereinstimmt. |
 | Die Verlängerung wird nicht fertig. | Ist das Modul direkt darunter fertig? Erreichen Bauarbeiter eine Längsseite? Sind Rohholz, Bretter und ab 0.3.2 auch Metallblöcke vorhanden? |
 
