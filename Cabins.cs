@@ -469,7 +469,11 @@ namespace Andi.Paternoster
                 var error=(float)System.Math.Abs(track.Error(track.At(lane,p.y),now));
                 system.PeakError=Mathf.Max(system.PeakError,error);
                 if (error>.06f && system.Unsupported<8)
-                    Debug.Log("[Lift] timing error="+error+" pos="+p.ToString("F4")+" t="+now+" id="+person.GameObject.GetHashCode());
+                {
+                    system.passengers.TryGetValue(person,out var current);
+                    Debug.Log("[Lift] timing error="+error+" pos="+p.ToString("F4")+" t="+now+" id="+person.GameObject.GetHashCode()+
+                        " actual="+Root.transform.InverseTransformPoint(person.Transform.position)+" ticket="+current?.Due+" until="+current?.Arrival);
+                }
                 if (error>.06f) system.Unsupported++;
                 if (Mathf.Abs(p.z)<.18f && person.Model.up.y<.999f) system.Tilted++;
                 if (lane==0) system.UpSamples++; else system.DownSamples++;

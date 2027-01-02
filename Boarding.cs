@@ -21,17 +21,19 @@ namespace Andi.Paternoster
         private readonly ITickService ticks;
         private readonly LiftDirections directions;
         private readonly LiftAnimation lifts;
+        private readonly INavigationService navigation;
         private readonly Dictionary<Character,Walker> attached=new Dictionary<Character,Walker>();
         private readonly Dictionary<Walker,Ride> active=new Dictionary<Walker,Ride>();
 
         public LiftBoarding(EventBus events,CharacterPopulation population,ITickService ticks,
-                            LiftDirections directions,LiftAnimation lifts)
+                            LiftDirections directions,LiftAnimation lifts,INavigationService navigation,LiftTransfers transfers)
         {
             this.events=events;
             this.population=population;
             this.ticks=ticks;
             this.directions=directions;
             this.lifts=lifts;
+            this.navigation=new LiftNavigation(transfers,navigation);
         }
 
         public void Load() => events.Register(this);
@@ -79,7 +81,29 @@ namespace Andi.Paternoster
             active.TryGetValue(walker,out var previous);
             if (!lifts.HasStops) { Forget(walker); return; }
             var path=walker.PathCorners;
-            Ride ride=null;
+            var ride=AppendRoute(walker,path,null);
+            bool resumed=ride!=null && previous!=null && ride.Resume(previous);
+            if (!resumed && previous!=null && path.Count>0)
+            {
+                var continuing=previous.FinishCrossing(navigation,path[path.Count-1].Position,directions.Walk,out var tail);
+                if (continuing!=null)
+                {
+                    ride=AppendRoute(walker,tail,continuing);
+                    resumed=true;
+                }
+            }
+#if PROBE
+            if (!resumed && previous!=null) previous.LogInterruption();
+#endif
+            Forget(walker,true,resumed);
+            if (ride==null) return;
+            active.Add(walker,ride);
+            walker.PathFollower.MovedAlongPath+=ride.Moved;
+            walker.PathFollower.StartMovingAlongPath(ride);
+        }
+
+        private Ride AppendRoute<T>(Walker walker,T path,Ride ride) where T:IReadOnlyList<PathCorner>
+        {
             for(int i=0;i<path.Count;i++)
             {
                 var entry=path[i];
@@ -101,12 +125,7 @@ namespace Andi.Paternoster
                 bool up=exit.Position.y>entry.Position.y;
                 ride.Insert(entry,exit,axis,up?lower:upper,up?upper:lower,stop,directions.Walk);
             }
-            bool resumed=ride!=null && previous!=null && ride.Resume(previous);
-            Forget(walker,true,resumed);
-            if (ride==null) return;
-            active.Add(walker,ride);
-            walker.PathFollower.MovedAlongPath+=ride.Moved;
-            walker.PathFollower.StartMovingAlongPath(ride);
+            return ride;
         }
 
         internal sealed class Gate
@@ -242,6 +261,42 @@ namespace Andi.Paternoster
                 if (current!=null && current.Ticket!=null)
                     current.Stop.Bookings.Release(current.Ticket);
                 if (model!=null) lifts.Cancel(model,replanning);
+            }
+#if PROBE
+            internal void LogInterruption()
+            {
+                var now=Time.timeAsDouble;
+                if (current?.Ticket!=null && now>current.Due && now<current.Arrival && !current.Landed)
+                    Debug.Log("[Lift] interrupted id="+model.GameObject.GetHashCode()+" t="+now+" model="+model.Position+
+                        " walker="+walker.Transform.position+" trip="+current.Start+" to="+current.End+" until="+current.Arrival);
+            }
+#endif
+
+            // While aboard, the simulated walker is still on the boarding tile.
+            // A new task planned there must not pull the visible rider off the
+            // moving deck. Keep the booked leg, then walk from the real exit.
+            internal Ride FinishCrossing(INavigationService navigation,Vector3 goal,int walk,out List<PathCorner> tail)
+            {
+                tail=null;
+                var old=current;
+                var now=Time.timeAsDouble;
+                if (old?.Ticket==null || old.Passed || old.Landed || now<old.Due || now>=old.Arrival ||
+                    NavigationCoordinateSystem.WorldToGridInt(walker.Transform.position)!=
+                        NavigationCoordinateSystem.WorldToGridInt(old.Start+old.Outward) ||
+                    !lifts.TryStop(NavigationCoordinateSystem.WorldToGridInt(old.Start),out var stop) ||
+                    stop.Bookings!=old.Stop.Bookings) return null;
+                var landing=old.End+old.Leave;
+                if (!navigation.IsOnNavMesh(landing)) return null;
+                tail=new List<PathCorner>();
+                if (goal==landing) tail.Add(new PathCorner(landing,1,walk));
+                else if (!navigation.FindPathUnlimitedRange(landing,goal,tail,out _) || tail.Count==0)
+                    return null;
+
+                var result=new Ride(walker,ticks,lifts);
+                int group=Path[old.Index+2].GroupId;
+                result.Insert(new PathCorner(old.Start,1,group),new PathCorner(old.End,1,walk),
+                              old.Axis,old.Outward,old.Leave,stop,walk);
+                return result.Resume(this)?result:null;
             }
 
             // The game can refresh an unchanged route every few ticks. The

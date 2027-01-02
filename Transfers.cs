@@ -86,10 +86,10 @@ namespace Andi.Paternoster
             float best=float.PositiveInfinity;
             foreach(var ride in transfers.Routes)
             {
-                if (!Leg(ride.Leave,b,null,out var walk) || walk+ride.Cost>limits.DistrictTerrain ||
+                if (!Leg(ride.Leave,b,null,out var walk) || walk+LiftDirections.TerrainStep>limits.DistrictTerrain ||
                     !Native.FindRoadToTerrainPath(a,ride.Board,out var last,out var extra,out var approach))
                     continue;
-                float tail=extra+ride.Cost+walk, cost=approach+ride.Cost+walk;
+                float tail=extra+LiftDirections.TerrainStep+walk, cost=approach+ride.Cost+walk;
                 if (tail>limits.DistrictTerrain || cost>=best) continue;
                 road=last;
                 off=tail;

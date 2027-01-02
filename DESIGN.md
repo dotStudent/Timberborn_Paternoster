@@ -35,4 +35,6 @@ Das Grundmodul kostet 8 Rohholz, 12 Bretter und 6 Metallblöcke in [build.py](bu
 
 Die Verfügbarkeit von Metallblöcken bestimmt den Bauzeitpunkt. Für den Aufzug ist keine eigene Forschung und keine Prüfung auf eine örtliche Schmelzhütte vorgesehen. Auch angelieferte Metallblöcke können verbaut werden.
 
-Die Suchkosten pro Ebene in [Paternoster.cs](Paternoster.cs) betragen 1,25. Je Haltepaar kalkuliert die Suche zusätzlich zwei Schritte für Ein- und Ausstieg. Eine beidseitig befahrbare Geländeverbindung ohne vollständige Pfadpaare über genau eine Ebene zählt für die Baureichweite als ein Schritt. Die Fahrgeschwindigkeit in [Circuit.cs](Circuit.cs) ist davon unabhängig. Die Suche kennt die konkrete Wartezeit am Schacht noch nicht. Die Balance bleibt vorläufig.
+Für die Baureichweite zählt eine durchgehende Fahrt vom Pfad zum begehbaren Ausstieg als ein Geländeschritt (`LiftDirections.TerrainStep`). Die Höhe und die Zahl der passierten Zwischenhalte spielen dabei keine Rolle. Die Biber brauchen weiterhin einen erreichbaren Arbeitsplatz. Die Mod erzeugt weder Standflächen noch Rückwege.
+
+Bei Straßenverbindungen und der Auswahl zwischen Einwegfahrten kalkuliert die Suche in [Paternoster.cs](Paternoster.cs) und [Transfers.cs](Transfers.cs) mit 1,25 pro Ebene und zwei Schritten für Ein- und Ausstieg. Die Fahrgeschwindigkeit in [Circuit.cs](Circuit.cs) ist davon unabhängig. Die Suche kennt die konkrete Wartezeit am Schacht noch nicht.

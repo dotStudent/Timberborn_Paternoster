@@ -1,5 +1,19 @@
 # Änderungen
 
+## 0.3.6 · Zielwechsel in der Kabine
+
+- Bekommt ein Biber während der Fahrt ein neues erreichbares Ziel, behält er seinen Platz bis zum gebuchten Ausstieg. Dort beginnt der Anschlussweg. Für eine Rückfahrt muss er regulär am anderen Schacht einsteigen.
+- Nach dem Entfernen eines Pfads konnte die Wegsuche über die Zieletage hinausfahren und den letzten Abschnitt diagonal zurücklegen. Bei einer bestehenden direkten Verbindung nutzt die Mod jetzt die richtige Etage.
+
+## 0.3.5 · Baustellen auf hohen Etagen (enthalten in 0.3.6)
+
+- Die Baureichweite über den Paternoster hat keine feste Grenze von drei Höhenblöcken mehr. Auch bei mehreren pfadlosen Zwischenhalten zählt eine durchgehende Fahrt vom Wegenetz als ein Geländeschritt.
+- Dieselbe Berechnung gilt für einen einzelnen Ausstieg. Der Biber braucht weiterhin einen freien Arbeitsplatz und kann bei fehlendem Rückweg stranden.
+
+## 0.3.4 · Baureichweite für höhere Plattformen (enthalten in 0.3.6)
+
+- Bauarbeiter können Material über den Paternoster auch zum nächsten pfadlosen Halt auf einer Doppel- oder Dreifachplattform bringen. Voraussetzung sind begehbare Felder vor beiden Schächten. Das Problem betraf die Reichweitenprüfung des Bezirks.
+
 ## 0.3.3 · Ein- und Ausstieg ohne Pfad
 
 - Begehbare Flächen vor dem passenden Schacht erlauben Ein- und Ausstieg ohne Pfad. Ein einzelner Pfad öffnet sein eigenes Geländer.

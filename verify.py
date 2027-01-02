@@ -77,6 +77,38 @@ def check_run(path):
     with open(path,encoding='utf-8-sig',errors='replace') as f:
         log = f.read()
     assert 'Exception:' not in log
+    if '[Lift] redirect start' in log:
+        assert '[Lift] redirect start riders=8' in log
+        assert '[Lift] redirect changed=8 completed=8 missed=0 jumps=0 arrived=8' in log
+        assert 'motionErrors=0' in log and 'unsupported=0 loadedTurns=0' in log
+        assert 'waits=16 boarded=16' in log
+        if 'riders=8 repeat=True' in log:
+            assert 'arrived=8 refreshed=8' in log
+        print('PASS', path, 'eight mid-ride changes, original seats retained, all returned in opposite lane')
+        return
+    if '[Lift] triple order ' in log:
+        reload_deck = '[Lift] deck base=' in log and 'triple reload pending' in log
+        if not reload_deck or 'triple district=' in log:
+            assert '[Lift] triple district=True' in log and '[Lift] triple district=False' not in log
+            assert re.search(r'\[Lift\] triple access .* supply=True .* walk=True ',log)
+        assert '[Lift] triple built ' in log and '[Lift] triple finished=True' in log
+        assert 'motionErrors=0' in log and 'unsupported=0' in log
+        assert re.search(r'cabins up=[1-9]\d* down=[1-9]\d*',log)
+        if '[Lift] deck base=' in log:
+            assert 'rise=12' in log
+            if 'LargeWarehouse.Folktails' in log:
+                assert '[Lift] deck finished=True logs=60 planks=80' in log
+                assert log.index('triple built ') < log.index('deck paths added after completion') < log.index('deck entrance connected=True')
+                checks = [line for line in log.splitlines() if '[Lift] deck entrance ' in line]
+                assert len(checks)==2 and all('instant=True reverse=True' in line and 'False' not in line for line in checks)
+            else:
+                assert 'LargePile.Folktails' in log and '[Lift] deck finished=True logs=6 planks=0' in log
+            print('PASS', path, 'building on 5x5 deck, 12 levels above district access')
+            return
+        assert '[Lift] triple finished=True remaining=14' in log
+        print('PASS', path, 'existing order' if 'triple reload pending' in log else 'new order',
+              'triple platform completed with ten planks')
+        return
     if '[Lift] rescue before ' in log:
         assert '[Lift] sent ' not in log and '[Lift] rescue passed' in log
         ids=set(re.findall(r'\[Lift\] stranded id=([\w-]+)',log))
@@ -93,7 +125,10 @@ def check_run(path):
     if '[Lift] platform order ' in log:
         samples=re.findall(r'\[Lift\] trap frame=(\d+) finished=(\w+) up=(\w+) back=(\w+) onTile=(\d+) districtless=(\d+) boarded=(\d+)',log)
         assert samples and all(s[2:4]==('True','False') for s in samples)
-        if '[Lift] sent ' in log or log.count('[Lift] work position ')==1:
+        if '[Lift] work count=0 ' in log:
+            assert len(samples)>=10 and all(s[1:] == ('False','True','False','0','0','0') for s in samples)
+            print('PASS', path, 'no construction without a work position')
+        elif '[Lift] sent ' in log or log.count('[Lift] work position ')==1:
             sent=set(re.findall(r'\[Lift\] sent ([\w-]+) from ',log))
             lost=set(re.findall(r'\[Lift\] occupant ([\w-]+) Gestrandet\. Gestrandet alert=True',log))
             assert len(lost)==2

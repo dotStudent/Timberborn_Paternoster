@@ -2,7 +2,7 @@
 
 Ein Aufzug für **Rustikalruten und Eisenzähne** auf **2 × 1 Feldern**. In einem Schacht geht es nach oben, im anderen nach unten. **Beide Längsseiten sind offen.** Jede Kabine nimmt bis zu vier Biber mit, auch wenn sie Waren tragen. Der Aufzug braucht weder Energie noch Personal.
 
-**[Paternoster.zip herunterladen · Version 0.3.3](https://github.com/dotStudent/Timberborn_Paternoster/releases/download/v0.3.3/Paternoster.zip)** · [Zur Release-Seite](https://github.com/dotStudent/Timberborn_Paternoster/releases/tag/v0.3.3)
+**[Paternoster.zip herunterladen · Version 0.3.6](https://github.com/dotStudent/Timberborn_Paternoster/releases/download/v0.3.6/Paternoster.zip)** · [Zur Release-Seite](https://github.com/dotStudent/Timberborn_Paternoster/releases/tag/v0.3.6)
 
 > [!IMPORTANT]
 > Dies ist eine Testversion für **Timberborn 1.1.2.9 unter Windows**. Probiere sie in einer neuen Testsiedlung oder mit einer Kopie deines Spielstands aus. Der Mod enthält eine C#-DLL. Lade ihn nur aus einer Quelle, der du vertraust.
@@ -43,7 +43,9 @@ Auf jeder Etage kannst du eine oder beide Längsseiten anschließen. Die Biber k
 
 **Plane den Rückweg mit ein.** Wer nur den Aufwärtsschacht erreicht, kann von dort nur weiter nach oben fahren. Ein Biber kann auf einer höheren Etage über einen Steg zum Abwärtsschacht wechseln oder schon am Ausstieg über eine Treppe zurücklaufen. Fehlt jede Rückkehrmöglichkeit, kann er dort stranden. Ein offenes Geländer zeigt den Zugang zum Schacht an und garantiert keinen Rückweg.
 
-Für Baustellen gelten weiterhin die Reichweitengrenzen des Spiels. Auf einem Steg mit zwei begehbaren Feldern können Bauarbeiter eine Etage über dem letzten Pfadpaar auch ohne weitere Pfade arbeiten. Für die Versorgung entfernter Gebäude empfiehlt sich ein durchgehender Anschluss ans Wegenetz.
+**Bauen auf höheren Etagen** funktioniert ab 0.3.5 ohne feste Höhengrenze der Mod. Lass vor dem Paternoster einen begehbaren Ausstieg und neben der Baustelle genug Platz zum Arbeiten. Die Biber können das Material auch auf eine Plattform ohne Pfad bringen. Für die Fußwege gilt weiter die normale Bezirksreichweite. Ein fertiges Lagerhaus braucht für den Betrieb einen Pfad zum Bezirkszentrum. Verbinde dazu beide Schächte auf der Zielhöhe mit dem Eingang.
+
+**Bei einem Zielwechsel während der Fahrt** bleiben Biber ab 0.3.6 bis zu ihrem geplanten Ausstieg in der Kabine, sofern sie das neue Ziel von dort aus erreichen. Müssen sie zurück, nehmen sie den anderen Schacht oder einen verfügbaren Fußweg.
 
 <p align="center">
   <a href="Paternoster-Oben.png"><img src="Paternoster-Oben.png" width="340" alt="Obere Umlenkung mit zwei Ketten und geöffnetem Steggeländer"></a>

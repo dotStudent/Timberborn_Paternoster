@@ -99,12 +99,24 @@ namespace Andi.Paternoster.Tests
         private readonly IConnectionService connections;
         private readonly bool railView=Environment.GetCommandLineArgs().Contains("-railView");
         private readonly bool buildLift=Environment.GetCommandLineArgs().Contains("-buildLift");
+        private readonly bool triple=Environment.GetCommandLineArgs().Contains("-tripleLift");
+        private readonly bool deck=Environment.GetCommandLineArgs().Contains("-largeDeck");
+        private readonly bool redirect=Environment.GetCommandLineArgs().Contains("-redirectLift");
+        private readonly bool repeatRedirect=Environment.GetCommandLineArgs().Contains("-repeatRedirect");
+        private readonly bool dense=Environment.GetCommandLineArgs().Contains("-manyStops");
+        private readonly bool warehouse=Environment.GetCommandLineArgs().Contains("-warehouse");
+        private const int DeckRise=12;
+        private string OrderTemplate => deck?(warehouse?"LargeWarehouse.":"LargePile.")+StartConfig.Faction:"Triple"+Platform;
+        private int initialLogs, initialPlanks;
+        private readonly IDistrictService districts;
         private readonly bool rearBuild=Environment.GetCommandLineArgs().Contains("-rearBuild");
         private readonly bool both=Environment.GetCommandLineArgs().Contains("-bothLift");
         private readonly bool cross=Environment.GetCommandLineArgs().Contains("-crossLift");
         private readonly bool single=Environment.GetCommandLineArgs().Contains("-singleLift");
         private readonly bool stranded=Environment.GetCommandLineArgs().Contains("-strandedLift");
         private readonly bool high=Environment.GetCommandLineArgs().Contains("-highLanding");
+        private readonly bool tall=Environment.GetCommandLineArgs().Contains("-tallLift");
+        private int SingleRise => tall?DeckRise:high?2:1;
         private readonly bool above=Environment.GetCommandLineArgs().Contains("-aboveLanding");
         private readonly bool rescue=Environment.GetCommandLineArgs().Contains("-rescueLift");
         private readonly bool sendTwo=Environment.GetCommandLineArgs().Contains("-sendTwo");
@@ -153,7 +165,8 @@ namespace Andi.Paternoster.Tests
                      SettlementReferenceService settlement, GameSaver saver, SpeedManager speed,
                      GameLoader loader, BlockValidator validator, EntityService entityService, INavMeshService mesh,
                      BlockObjectFactory previews, LiftAnimation animation, PositionDestinationFactory destinations,
-                     IConnectionService connections, CameraService gameCamera, EntitySelectionService selection)
+                     IConnectionService connections, CameraService gameCamera, EntitySelectionService selection,
+                     IDistrictService districts)
         {
             this.templates=templates; this.factory=factory; this.blocks=blocks;
             this.terrain=terrain; this.entities=entities; this.nav=nav;
@@ -162,6 +175,7 @@ namespace Andi.Paternoster.Tests
             this.previews=previews;
             this.animation=animation;
             this.connections=connections;
+            this.districts=districts;
             this.gameCamera=gameCamera;
             this.selection=selection;
             this.destinations=destinations;
@@ -266,7 +280,7 @@ namespace Andi.Paternoster.Tests
         private bool Clear(V p)
         {
             if (!terrain.OnGround(p)) return false;
-            for (int z=0;z<=Height+2;z++)
+            for (int z=0;z<=(deck || tall?DeckRise+3:Height+2);z++)
                 if (blocks.AnyObjectAt(p+z*Z) || terrain.Underground(p+z*Z)) return false;
             return true;
         }
@@ -291,9 +305,13 @@ namespace Andi.Paternoster.Tests
             while (queue.Count>0)
             {
                 var p = queue.Dequeue();
-                var a = p-(StartConfig.Staged?2:3)*Y;
+                var a = triple?p+2*Y:p-(StartConfig.Staged?2:3)*Y;
                 var area = new HashSet<V>{a,a+X,a+Y,a+X+Y,a+2*X+Y,a+3*X+Y};
                 if (both || cross) for(int i=0;i<4;i++) area.Add(a-Y+i*X);
+                if (triple) { area.Add(a-Y); area.Add(a-Y+X); }
+                if (deck)
+                    for(int i=-2;i<=2;i++)
+                        for(int j=1;j<=5;j++) area.Add(a+i*X+j*Y);
                 if (single)
                 {
                     area.Add(a-Y); area.Add(a-Y+X); area.Add(a+Y-X);
@@ -302,7 +320,7 @@ namespace Andi.Paternoster.Tests
                 }
                 if (!StartConfig.Staged) area.Add(a+2*Y);
                 bool free = area.All(Clear) && Clear(p) && !area.Contains(door) &&
-                            (!stranded || (door-p).sqrMagnitude>=25);
+                            (!(stranded || triple) || (door-p).sqrMagnitude>=25);
                 for (var q=p; free && q!=door; q=prev[q]) free=!area.Contains(q);
                 if (free)
                 {
@@ -319,6 +337,66 @@ namespace Andi.Paternoster.Tests
                 }
             }
             if (origin==V.zero) throw new Exception("No test strip");
+            // Stop autonomous journeys before placing the test tower. Moving
+            // an existing passenger to the start would invalidate this test.
+            if (rush || (redirect && deck && triple))
+                foreach(var c in entities.Entities)
+                {
+                    if (!c.TryGetComponent<Walker>(out var w) ||
+                        !c.TryGetComponent<BehaviorManager>(out var behavior)) continue;
+                    behavior.DisableComponent();
+                    w.StopNextTick();
+                }
+            if (triple)
+            {
+                terrain.UnsetTerrain(origin-Z,1);
+                terrain.UnsetTerrain(origin+X-Z,1);
+                Place(LiftPlacement.Main,origin-Z);
+                for(int h=3;h<=(deck?DeckRise+1:8);h++) Place(LiftPlacement.Extension,origin+h*Z);
+                for(int i=0;i<2;i++)
+                {
+                    var p=origin+Y+i*X;
+                    Place("Path",origin-Y+i*X);
+                    if (deck)
+                    {
+                        if (dense)
+                            for(int h=0;h<DeckRise-1;h++) Place(Platform,p+h*Z);
+                        continue;
+                    }
+                    Place("Triple"+Platform,p);
+                    Place("Path",p+3*Z);
+                    Place("Triple"+Platform,p+3*Z);
+                }
+                buildSupply=center.GetComponent<SimpleOutputInventory>();
+                if (deck)
+                {
+                    var support=origin+3*Y;
+                    for(int h=0;h<9;h+=3) Place("Triple"+Platform,support+h*Z);
+                    Place("Double"+Platform,support+9*Z);
+                    Place("MetalPlatform5x5."+StartConfig.Faction,origin-2*X+Y+(DeckRise-1)*Z);
+                    var supplies=buildSupply.Inventory;
+                    foreach(var id in new[]{"Log","Plank"})
+                        supplies.GiveExistingIgnoringCapacity(new GoodAmount(id,90));
+                    supplies.GiveExistingIgnoringCapacity(new GoodAmount("Water",150));
+                    initialLogs=supplies.AmountInStock("Log");
+                    initialPlanks=supplies.AmountInStock("Plank");
+                    gameCamera.MoveTargetTo(NavigationCoordinateSystem.GridToWorld(support+(DeckRise-2)*Z));
+                    gameCamera.HorizontalAngle=36f;
+                    gameCamera.VerticalAngle=30f;
+                    gameCamera.SetZoomLevel(20f,0f);
+                    speed.ChangeSpeed(7f);
+                    Log("deck base="+origin+" rise="+DeckRise+" dense="+dense);
+                    return;
+                }
+                buildSupply.Inventory.GiveExistingIgnoringCapacity(new GoodAmount("Plank",24));
+                gameCamera.MoveTargetTo(NavigationCoordinateSystem.GridToWorld(origin+Y+5*Z)+new Vector3(.35f,.2f,-.35f));
+                gameCamera.HorizontalAngle=150f;
+                gameCamera.VerticalAngle=26f;
+                gameCamera.SetZoomLevel(16f,0f);
+                speed.ChangeSpeed(3f);
+                Log("triple base="+origin);
+                return;
+            }
             if (buildLift)
             {
                 SetupBuild(center);
@@ -346,13 +424,15 @@ namespace Andi.Paternoster.Tests
             for (int i=0;i<2;i++) Place("Path",origin+Y+i*X);
             if (stranded)
             {
-                if (high) Place(LiftPlacement.Extension,origin+3*Z);
-                Place(high?"Double"+Platform:Platform,origin+Y);
-                if (above) Place(Platform,origin+Y+Z);
+                for(int h=3;h<=SingleRise+1;h++) Place(LiftPlacement.Extension,origin+h*Z);
+                if (tall)
+                    for(int h=0;h<SingleRise;h+=3) Place("Triple"+Platform,origin+Y+h*Z);
+                else Place(high?"Double"+Platform:Platform,origin+Y);
+                if (above) Place(Platform,origin+Y+SingleRise*Z);
                 var supply=center.GetComponent<SimpleOutputInventory>().Inventory;
                 foreach(string id in new[]{"Log","Plank"})
                     supply.GiveExistingIgnoringCapacity(new GoodAmount(id,12));
-                gameCamera.MoveTargetTo(NavigationCoordinateSystem.GridToWorld(origin+Y+Z)+new Vector3(.35f,high?.92f:.2f,-.35f));
+                gameCamera.MoveTargetTo(NavigationCoordinateSystem.GridToWorld(origin+Y+SingleRise*Z)+new Vector3(.35f,.2f,-.35f));
                 gameCamera.HorizontalAngle=135f;
                 gameCamera.VerticalAngle=18f;
                 gameCamera.SetZoomLevel(9.4f,0f);
@@ -551,7 +631,7 @@ namespace Andi.Paternoster.Tests
             public Walker Walker;
             public CharacterModel Model;
             public Vector3 Previous;
-            public bool Seen,Arrived,Replanned,Waited,AtEdge,Rear;
+            public bool Seen,Arrived,Replanned,Waited,AtEdge,Rear,Refreshed;
             public double Due;
             public int From,To;
             public CabinBookings.Ticket Ticket;
@@ -575,7 +655,6 @@ namespace Andi.Paternoster.Tests
                 int index=group.Count;
                 // Only in a fresh, disposable test settlement. Give the
                 // walkers simultaneous real destinations without AI orders.
-                c.GetComponent<BehaviorManager>().DisableComponent();
                 var enterer=c.GetComponent<Enterer>();
                 if (enterer.IsInside) enterer.Exit();
                 int from=round==3 && index>=4?Height-1:Height;
@@ -597,6 +676,8 @@ namespace Andi.Paternoster.Tests
         {
             if (frame==560)
             {
+                if (carriers.Any(c=>animation.ObservedGate.ContainsKey(c.GetComponent<CharacterModel>())))
+                    throw new Exception("Passenger already on lift before rush test");
                 waitsAtStart=animation.Waits;
                 boardsAtStart=animation.Boarded;
                 SendGroup();
@@ -748,6 +829,176 @@ namespace Andi.Paternoster.Tests
             Log("both sides passed");
         }
 
+        // Change the real walk destination, not just the visible character.
+        // Each rider has to complete a crossing and return on the other lane.
+        private int changed, missed, jumps, reachedAgain, refreshed;
+        private void CheckRedirect()
+        {
+            if (frame<160) return;
+            Vector3 Landing(bool top,int lane) => NavigationCoordinateSystem.GridToWorld(
+                origin+(top?Y+DeckRise*Z:-Y)+lane*X);
+            if (frame==160)
+            {
+                if (animation.Waits!=0) throw new Exception("Unexpected ride before redirect test");
+                foreach(var c in carriers)
+                {
+                    if (!c.TryGetComponent<Walker>(out var w)) continue;
+                    var enterer=c.GetComponent<Enterer>();
+                    if (enterer.IsInside) enterer.Exit();
+                    bool down=group.Count%2!=0;
+                    c.Transform.position=Landing(down,down?1:0);
+                    c.GetComponent<MovementAnimator>().StopAnimatingMovement();
+                    var m=c.GetComponent<CharacterModel>();
+                    w.GoTo(destinations.Create(Landing(!down,down?1:0),0));
+                    if (!w.CurrentDestinationReachable) throw new Exception("Initial destination unreachable");
+                    group.Add(new Descent{ Walker=w,Model=m,From=down?DeckRise:0,To=down?0:DeckRise,Previous=c.Transform.position });
+                    if (group.Count==8) break;
+                }
+                previousFrame=animation.SampleTime;
+                Log("redirect start riders="+group.Count+" repeat="+repeatRedirect);
+                return;
+            }
+            double now=animation.SampleTime;
+            for(int i=0;i<group.Count;i++)
+            {
+                var r=group[i];
+                if (r.Arrived || !animation.Observed.TryGetValue(r.Model,out var p)) continue;
+                var h=p.y-origin.z;
+                bool down=r.From>0;
+                var goal=Landing(down,down?0:1);
+                var delta=Math.Abs(h-r.From);
+                if (r.Replanned && Math.Abs(p.y-r.Previous.y)>(now-previousFrame)*Circuit.Speed+.03)
+                {
+                    if (jumps<8) Log("redirect jump i="+i+" t="+now+" dt="+(now-previousFrame)+" from="+r.Previous+
+                        " to="+p+" actual="+r.Walker.Transform.position+" scheduled="+animation.ObservedGate.ContainsKey(r.Model));
+                    jumps++;
+                }
+                r.Previous=p;
+                bool scheduled=animation.ObservedGate.TryGetValue(r.Model,out var g);
+                if (!r.Replanned && scheduled && delta>2+2*(i/2) && delta<DeckRise-.5f)
+                {
+                    r.Ticket=g.Ticket;
+                    Log("redirect change i="+i+" id="+r.Model.GameObject.GetHashCode()+" t="+now+" model="+p+" pos="+r.Walker.Transform.position+
+                        " gate="+g.Start+" to="+g.End+" deadline="+g.Arrival);
+                    r.Replanned=true;
+                    changed++;
+                    r.Walker.GoTo(destinations.Create(goal,0));
+                    if (!r.Walker.CurrentDestinationReachable) throw new Exception("New goal unreachable");
+                }
+                else if (r.Replanned)
+                {
+                    if (!r.Seen && Math.Abs(h-r.To)<.02) r.Seen=true;
+                    if (!r.Seen && (!scheduled || g.Ticket!=r.Ticket)) missed++;
+                    if (repeatRedirect && !r.Refreshed && !r.Seen && delta>3+2*(i/2))
+                    {
+                        r.Walker.RefreshPath();
+                        r.Refreshed=true;
+                        refreshed++;
+                    }
+                    if (r.Seen && scheduled && g.Start.y==origin.z+r.To && g.End.y==origin.z+r.From &&
+                        g.Ticket!=r.Ticket && now>g.Due) r.Waited=true;
+                    if ((p-goal).sqrMagnitude<.015f && (r.Walker.Transform.position-goal).sqrMagnitude<.015f)
+                    {
+                        r.Arrived=true;
+                        if (r.Seen && r.Waited) reachedAgain++;
+                        else Log("redirect incomplete i="+i+" t="+now+" seen="+r.Seen+" return="+r.Waited);
+                    }
+                }
+            }
+            previousFrame=now;
+            if (frame==1200 || group.All(r=>r.Arrived))
+            {
+                Log("redirect changed="+changed+" completed="+reachedAgain+" missed="+missed+" jumps="+jumps+
+                    " arrived="+group.Count(r=>r.Arrived)+" refreshed="+refreshed);
+                animation.Report();
+                Application.Quit();
+            }
+        }
+
+        private void CheckTriple()
+        {
+            if (frame<160) return;
+            var start=NavigationCoordinateSystem.GridToWorld(door);
+            var destination=deck?origin-X+2*Y+DeckRise*Z:origin+Y+X+6*Z;
+            if (frame==160)
+            {
+                if (loader.IsNewGame) site=Place(OrderTemplate,destination,false);
+                else if (site==null || site.Coordinates!=destination) throw new Exception("Missing saved order");
+                selection.Select(site);
+                Log("triple order "+destination+" "+OrderTemplate);
+                if (deck)
+                {
+                    Check(origin-Y,origin+Y+DeckRise*Z,false);
+                    Check(origin+Y+X+DeckRise*Z,origin-Y+X,false);
+                }
+            }
+            if (frame==230 || frame==700) CaptureUI();
+            if ((frame==235 || frame==520) && !site.IsFinished)
+            {
+                var accessible=site.GetComponent<ConstructionSiteAccessible>().Accessible;
+                Log("triple district="+districts.IsOnInstantDistrictRoadSpill(accessible));
+                foreach(var pos in accessible.Accesses)
+                {
+                    var corners=new List<PathCorner>();
+                    bool ok=nav.FindRoadToTerrainPath(start,pos,out _,out float off,out float total);
+                    Log("triple access "+pos+" supply="+ok+" off="+off+" cost="+total+
+                        " walk="+nav.FindPathUnlimitedRange(start,pos,corners,out _)+
+                        " path="+string.Join(" ",corners.Select(c=>c.Position)));
+                }
+            }
+            if (frame%250==0) Log("triple frame="+frame+" logs="+buildSupply.Inventory.AmountInStock("Log")+
+                " planks="+buildSupply.Inventory.AmountInStock("Plank")+
+                " done="+site.IsFinished+" boarded="+animation.Boarded);
+            if (site.IsFinished && builtAt==0) { builtAt=frame; Log("triple built "+frame); }
+            if (builtAt>0 && frame==builtAt+70) CaptureUI();
+            if (deck && frame==builtAt+90 && builtAt>0)
+            {
+                for(int i=0;i<2;i++)
+                {
+                    var p=origin+Y+i*X+DeckRise*Z;
+                    if (blocks.GetPathObjectAt(p)==null) Place("Path",p);
+                }
+                Log("deck paths added after completion");
+                gameCamera.MoveTargetTo(NavigationCoordinateSystem.GridToWorld(origin+2*Y+8*Z));
+                gameCamera.HorizontalAngle=125f;
+                gameCamera.SetZoomLevel(31f,0f);
+            }
+            if (deck && builtAt>0 && (frame==builtAt+160 || frame==builtAt+270))
+            {
+                // The public road ends outside the warehouse, one tile before its doorstep.
+                var end=NavigationCoordinateSystem.GridToWorld(site.PositionedEntrance.Coordinates);
+                var district=site.GetComponent<DistrictBuilding>();
+                var home=buildSupply.GetComponent<DistrictCenter>();
+                var lower=origin-Y;
+                var upper=origin+Y+DeckRise*Z;
+                Log("deck entrance connected="+(home!=null && district.District==home)+
+                    " instantDistrict="+(district.InstantDistrict==home)+" from="+start+" to="+end+
+                    " instant="+nav.FindInstantRoadPath(start,end,out _)+
+                    " reverse="+nav.FindInstantRoadPath(end,start,out _)+" shaft="+mesh.AreConnectedRoadInstant(lower,upper+X)+
+                    " approach="+nav.FindInstantRoadPath(start,NavigationCoordinateSystem.GridToWorld(lower),out _)+
+                    " ride="+nav.FindInstantRoadPath(NavigationCoordinateSystem.GridToWorld(lower),end,out _)+
+                    " last="+mesh.AreConnectedRoadInstant(upper,upper+X));
+                if (frame==builtAt+160) CaptureUI();
+            }
+            if (deck && builtAt>0 && frame==builtAt+170)
+            {
+                selection.Unselect();
+                gameCamera.HorizontalAngle=54f;
+                gameCamera.VerticalAngle=24f;
+                gameCamera.SetZoomLevel(32f,0f);
+            }
+            if (deck && builtAt>0 && frame==builtAt+240) CaptureUI();
+            if (builtAt>0 && frame==builtAt+300 || frame==(deck?18000:2150) ||
+                frame==950 && animation.Boarded==0 && !site.IsFinished && loader.IsNewGame)
+            {
+                animation.Report();
+                if (deck) Log("deck finished="+site.IsFinished+" logs="+(initialLogs-buildSupply.Inventory.AmountInStock("Log"))+
+                    " planks="+(initialPlanks-buildSupply.Inventory.AmountInStock("Plank")));
+                Log("triple finished="+site.IsFinished+" remaining="+buildSupply.Inventory.AmountInStock("Plank"));
+                Application.Quit();
+            }
+        }
+
         private void CaptureUI()
         {
             var args=Environment.GetCommandLineArgs();
@@ -758,7 +1009,7 @@ namespace Andi.Paternoster.Tests
 
         private void CheckStranded()
         {
-            var upper=origin+Y+(high?2:1)*Z;
+            var upper=origin+Y+SingleRise*Z;
             var landing=NavigationCoordinateSystem.GridToWorld(upper);
             var center=NavigationCoordinateSystem.GridToWorld(door);
             if (frame==145)
@@ -829,6 +1080,8 @@ namespace Andi.Paternoster.Tests
                 bool back=nav.FindPathUnlimitedRange(landing,center,route,out _);
                 if (frame==200)
                 {
+                    Log("work count="+site.GetComponent<ConstructionSiteAccessible>().Accessible.Accesses.Count()+
+                        " rise="+SingleRise);
                     foreach(var access in site.GetComponent<ConstructionSiteAccessible>().Accessible.Accesses)
                         Log("work position "+access+" assigned="+nav.FindRoadToTerrainPath(center,access,out _,out _,out _)+
                             " path="+nav.FindPathUnlimitedRange(center,access,route,out _));
@@ -850,7 +1103,7 @@ namespace Andi.Paternoster.Tests
             }
             if (rescue) { CheckRescue(upper,landing,center); return; }
             if (frame==1190) CaptureUI();
-            if (frame==(sendTwo?3300:above?1520:1250)) { animation.Report(); Application.Quit(); }
+            if (frame==(sendTwo?3300:tall?2300:above?1520:1250)) { animation.Report(); Application.Quit(); }
         }
 
         private BlockObject returnFloor;
@@ -1073,6 +1326,35 @@ namespace Andi.Paternoster.Tests
                 {
                     if (loader.IsNewGame && settlement.SettlementReference?.SettlementName==StartConfig.Name)
                         Setup();
+                    else if (!loader.IsNewGame && triple && loader.LoadedSave.SaveName==(deck?"DeckPending":"TripleBeforeFix") &&
+                             settlement.SettlementReference.SettlementName.StartsWith("PaternosterTest"))
+                    {
+                        foreach(var e in entities.Entities)
+                            if(e.TryGetComponent<TemplateSpec>(out var spec))
+                            {
+                                if (spec.TemplateName==LiftPlacement.Main) origin=e.GetComponent<BlockObject>().Coordinates+Z;
+                                if (spec.TemplateName==OrderTemplate && (deck || !e.GetComponent<BlockObject>().IsFinished))
+                                    site=e.GetComponent<BlockObject>();
+                                if (spec.TemplateName.StartsWith("DistrictCenter."))
+                                {
+                                    door=e.GetComponent<BlockObject>().PositionedEntrance.DoorstepCoordinates;
+                                    buildSupply=e.GetComponent<SimpleOutputInventory>();
+                                }
+                            }
+                        if (site==null || buildSupply==null || origin==V.zero) throw new Exception("Invalid triple test save");
+                        Log("triple reload pending "+site.Coordinates);
+                        if (deck)
+                        {
+                            initialLogs=initialPlanks=90;
+                            buildSupply.Inventory.GiveExistingIgnoringCapacity(new GoodAmount("Water",150));
+                            gameCamera.MoveTargetTo(NavigationCoordinateSystem.GridToWorld(origin+3*Y+10*Z));
+                            gameCamera.HorizontalAngle=36f;
+                            gameCamera.VerticalAngle=30f;
+                            gameCamera.SetZoomLevel(20f,0f);
+                            Log("deck base="+origin+" rise="+DeckRise+" dense="+dense);
+                        }
+                        speed.ChangeSpeed(deck?7f:3f);
+                    }
                     else if (!loader.IsNewGame && loader.LoadedSave.SaveName=="Phase2" &&
                              settlement.SettlementReference.SettlementName.StartsWith("PaternosterTest"))
                     {
@@ -1093,6 +1375,8 @@ namespace Andi.Paternoster.Tests
                     }
                     else throw new Exception("Test settlement check failed");
                 }
+                if (redirect && deck && triple && loader.IsNewGame) { CheckRedirect(); return; }
+                if (triple) { CheckTriple(); return; }
                 if (stranded && loader.IsNewGame) { CheckStranded(); return; }
                 if (single && loader.IsNewGame) { CheckSingle(); return; }
                 if (buildLift && loader.IsNewGame)

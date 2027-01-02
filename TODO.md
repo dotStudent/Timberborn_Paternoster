@@ -9,7 +9,10 @@
 - [x] Reproduzierbares ZIP, lokale Installation, Platzhalter und deutsche/englische Texte.
 - [x] Schachtwechsel außerhalb der Anlage, Kabinen als normale Ziele entfernt. Einzelzugänge seit 0.3.3 je Fahrtrichtung geprüft.
 - [x] Normales Warnsignal bei zwei gestrandeten Bibern nach selbstständig ausgeführtem Bauauftrag in der Testsiedlung geprüft.
+- [x] Baureichweite ohne feste Höhenbegrenzung mit einer 5 × 5 großen Metallplattform, einem Großen Stapel und einem Großen Lagerhaus zwölf Ebenen über dem Einstieg getestet.
 - [ ] Einzelzugänge bei großen Kolonien über längere Zeit testen.
+- [x] Sprünge bei Zielwechseln während der Fahrt gezielt reproduziert und mit acht gleichzeitigen Fahrgästen in beiden Richtungen geprüft. In Lauf 106 am Lagerhaus keine Abweichung gemessen. Die genaue Ursache der einzelnen Bilder aus Lauf 100 lässt sich rückwirkend nicht belegen.
+- [ ] Abriss eines Ausstiegs während einer Fahrt und Zielwechsel zu einem vom gebuchten Ausstieg aus unerreichbaren Ziel separat prüfen.
 - [x] Gleichmäßiger Umlauf, leere Umkehrfahrten und zeitlich abgestimmter Wartepunkt vor den Schächten.
 - [x] Vier Plätze pro Kabine, Reihenfolge am Eingang und Mitnahme ab Zwischenhalten im Gruppentest geprüft.
 - [x] Biber errichten Grundmodul, zwei Verlängerungen und Stege ohne zusätzliche Bautreppe. Der Test legt Baustellen und normale Pfade automatisch an.

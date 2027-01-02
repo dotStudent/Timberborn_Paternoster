@@ -172,6 +172,9 @@ namespace Andi.Paternoster
     public sealed class LiftDirections
     {
         public const float CostPerLevel = 1.25f;
+        // District road spill follows terrain edges costing at most one.
+        // One continuous ride consumes one step, irrespective of height.
+        public const float TerrainStep = 1f;
         private readonly Dictionary<(V,V,V),int> groups = new Dictionary<(V,V,V),int>();
         private readonly Dictionary<int,(V Axis,V Lower,V Upper)> offsets = new Dictionary<int,(V,V,V)>();
         public int Walk { get; }
@@ -379,6 +382,7 @@ namespace Andi.Paternoster
             var prior=new List<Side>();
             var previous=new List<Side>();
             var previousRoad=new List<Side>();
+            var unpaved=new List<Side>();
             var current=new List<Side>(2);
             var singles=column.Singles;
             bool publish=singles.Count!=0;
@@ -406,9 +410,7 @@ namespace Andi.Paternoster
                 var lower=from.Road;
                 var upper=to.Road+across;
                 int rise=upper.z-lower.z;
-                // District road spill only follows terrain steps costing <=1.
-                // Do not collapse a multi-floor gap into a single step.
-                float cost=!road && rise==1 ? 1f : 2f+rise*LiftDirections.CostPerLevel;
+                float cost=road ? 2f+rise*LiftDirections.CostPerLevel : LiftDirections.TerrainStep;
                 int group=directions.Group(inward,from.In,to.In);
                 next.Add(NavMeshEdge.CreateGrouped(lower,upper,group,road,cost));
                 next.Add(NavMeshEdge.CreateGrouped(upper,lower,group,road,cost));
@@ -428,11 +430,16 @@ namespace Andi.Paternoster
                         pair=true;
                         foreach(var from in previous)
                             if (!from.Paths || !to.Paths) Link(from,to,false);
+                        // Passing intermediate decks does not require the builder
+                        // to get off, cross to the other lane and board again.
+                        if (!to.Paths)
+                            foreach(var from in previousRoad) Link(from,to,false);
                     }
                     if (to.Paths)
                     {
                         road=true;
                         foreach(var from in previousRoad) Link(from,to,true);
+                        foreach(var from in unpaved) Link(from,to,false);
                     }
                     foreach(var from in prior)
                     {
@@ -445,12 +452,13 @@ namespace Andi.Paternoster
                     }
                 }
                 if (pair) previous.Clear();
-                if (road) previousRoad.Clear();
+                if (road) { previousRoad.Clear(); unpaved.Clear(); }
                 foreach(var side in current)
                 {
                     prior.Add(side);
                     if (side.Pair) previous.Add(side);
                     if (side.Paths) previousRoad.Add(side);
+                    else if (side.Pair) unpaved.Add(side);
                 }
             }
 
@@ -465,6 +473,7 @@ namespace Andi.Paternoster
                     previous.Clear();
                     prior.Clear();
                     previousRoad.Clear();
+                    unpaved.Clear();
                     // Existing saves with one-block modules keep their original stops.
                     hasTurns=height>1;
                     Stop(z+(hasTurns?1:0));
@@ -545,6 +554,31 @@ namespace Andi.Paternoster
             var target=NavigationCoordinateSystem.WorldToGridInt(path[end].Position);
             bool up=target.z>start.z;
             if (start.z==target.z) return false;
+            // Road spill can pass the requested floor and return over a
+            // terrain edge marked as walking. Resolve the reversal before
+            // vanilla smoothing can turn that second leg into a diagonal.
+            if (end+1<path.Count && directions.TryOffsets(GroupAt(path,end),out var back) &&
+                back.Axis==route.Axis && (up?back.Upper==route.Upper:back.Lower==route.Lower))
+            {
+                var last=NavigationCoordinateSystem.WorldToGridInt(path[end+1].Position);
+                if (last.z!=start.z && (up?last.z<target.z:last.z>target.z))
+                {
+                    bool directUp=last.z>start.z;
+                    var otherLane=(up?1:-1)*LiftDirections.Across(route.Axis);
+                    var boardTile=up==directUp?start:start+otherLane;
+                    var exitTile=up==directUp?last+otherLane:last;
+                    if (network.TryGroup(boardTile,exitTile,out int directGroup) &&
+                        directions.TryOffsets(directGroup,out var direct) && direct.Axis==route.Axis)
+                    {
+                        if (boardTile!=start) corners.Add(new PathCorner(path[index].Position,1f,directions.Walk));
+                        start=boardTile;
+                        target=exitTile;
+                        up=directUp;
+                        route=direct;
+                        end++;
+                    }
+                }
+            }
             var into=up?route.Lower:route.Upper;
             var outOf=up?route.Upper:route.Lower;
             var shaft=start+into;
